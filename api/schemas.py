@@ -1,0 +1,105 @@
+"""Shapes of the JSON the API returns (also used for the /docs page)."""
+
+from __future__ import annotations
+
+from pydantic import BaseModel
+
+
+class EmployerSummary(BaseModel):
+    id: int
+    name: str
+    city: str | None
+    state: str | None
+    likely_cap_exempt: bool
+    total_filings: int
+    new_employment: int
+    new_hire_share: float | None      # 0..1 - how many filings were brand-new H-1B workers
+    median_wage: float | None
+    last_year: int | None
+
+
+class EmployerList(BaseModel):
+    total: int
+    results: list[EmployerSummary]
+
+
+class YearStat(BaseModel):
+    fiscal_year: int
+    filings: int
+    new_employment: int
+    median_wage: float | None
+
+
+class CountItem(BaseModel):
+    label: str
+    filings: int
+    median_wage: float | None = None
+
+
+class WageLevel(BaseModel):
+    level: str          # I, II, III, IV
+    filings: int
+    share: float
+
+
+class SalaryRange(BaseModel):
+    p25: float | None
+    median: float | None
+    p75: float | None
+
+
+class EmployerDetail(EmployerSummary):
+    naics_code: str | None
+    total_positions: int
+    first_year: int | None
+    salary: SalaryRange
+    years: list[YearStat]
+    top_jobs: list[CountItem]
+    top_locations: list[CountItem]
+    wage_levels: list[WageLevel]
+
+
+class Filing(BaseModel):
+    case_number: str
+    fiscal_year: int
+    job_title: str | None
+    soc_title: str | None
+    worksite_city: str | None
+    worksite_state: str | None
+    wage_annual: float | None
+    wage_level: str | None
+    new_employment: int | None
+
+
+class FilingList(BaseModel):
+    total: int
+    results: list[Filing]
+
+
+class RoleEmployer(BaseModel):
+    id: int
+    name: str
+    state: str | None
+    likely_cap_exempt: bool
+    filings: int
+    new_employment: int
+    median_wage: float | None
+
+
+class RoleSearch(BaseModel):
+    query: str
+    state: str | None
+    total_filings: int
+    employers_count: int
+    salary: SalaryRange
+    employers: list[RoleEmployer]
+
+
+class Overview(BaseModel):
+    fiscal_years: list[int]
+    total_filings: int
+    total_employers: int
+    cap_exempt_employers: int
+    median_wage: float | None
+    top_employers: list[EmployerSummary]
+    top_states: list[CountItem]

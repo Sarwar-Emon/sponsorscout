@@ -63,13 +63,13 @@ def test_build_tables(clean):
     assert employers["total_filings"].is_monotonic_decreasing
 
 
-@pytest.mark.skipif("DATABASE_URL" not in os.environ, reason="needs PostgreSQL (set DATABASE_URL)")
+@pytest.mark.skipif("TEST_DATABASE_URL" not in os.environ, reason="needs a TEST database (set TEST_DATABASE_URL)")
 def test_load_into_postgres(clean):
     import psycopg
 
     employers, filings, stats = build_tables(clean)
-    write_to_db(os.environ["DATABASE_URL"], employers, filings, stats)
-    with psycopg.connect(os.environ["DATABASE_URL"]) as conn:
+    write_to_db(os.environ["TEST_DATABASE_URL"], employers, filings, stats)
+    with psycopg.connect(os.environ["TEST_DATABASE_URL"]) as conn:
         n = conn.execute("SELECT count(*) FROM filings").fetchone()[0]
         assert n == len(filings)
         # fuzzy search works (typo "acmee clod")

@@ -16,8 +16,8 @@ can hire **without the H-1B lottery** (universities and research institutes).
 | Phase | What | Status |
 |---|---|---|
 | 1 | Data pipeline: DOL files → clean → PostgreSQL | ✅ done |
-| 2 | API (FastAPI): search companies, company details, role stats | next |
-| 3 | Frontend (React): search, company page with charts, no-lottery list | |
+| 2 | API (FastAPI): search companies, company details, role stats | ✅ done |
+| 3 | Frontend (React): search, company page with charts, no-lottery list | next |
 | 4 | Lottery odds checker (wage level I–IV) | |
 | 5 | Job feed + resume match | |
 | 6 | Deploy | |
@@ -44,6 +44,10 @@ Things to know (shown in the app too):
 
 ```
 sponsorscout/
+├── api/
+│   ├── main.py         the API endpoints (FastAPI)
+│   ├── schemas.py      shape of every JSON response
+│   └── db.py           database connection pool
 ├── pipeline/
 │   ├── clean.py        small cleaning helpers (names, wages, dates, cap-exempt)
 │   ├── ingest.py       STEP 1: Excel files → data/processed/lca.parquet
@@ -138,13 +142,51 @@ WHERE likely_cap_exempt AND state = 'AL' ORDER BY total_filings DESC;
 
 ---
 
+## API (Phase 2)
+
+Start it (database must be running):
+
+```bash
+uvicorn api.main:app --reload
+```
+
+Open **http://localhost:8000/docs** — every endpoint can be tried in the browser.
+
+| Endpoint | What it gives you |
+|---|---|
+| `GET /overview` | big numbers for the home page, top 10 sponsors, top states |
+| `GET /employers?q=gogle` | company search — typos OK. Filters: `state=TX`, `cap_exempt=true`, `sort=filings\|new_hires\|wage`, `limit`, `offset` |
+| `GET /employers/{id}` | one company: filings per year, salary range, top jobs, top cities, wage levels I–IV, new-hire share |
+| `GET /employers/{id}/filings` | the individual filings (filter by `title`, `state`) |
+| `GET /roles?q=data scientist&state=TX` | who sponsors this job, how many, and what they pay |
+| `GET /health` | is the API + database alive |
+
+Examples:
+
+```bash
+curl "http://localhost:8000/employers?q=amazon&limit=3"
+curl "http://localhost:8000/employers?cap_exempt=true&state=AL"
+curl "http://localhost:8000/roles?q=software%20engineer&state=TX"
+```
+
+**new_hire_share** = brand-new H-1B workers ÷ all positions. High = the company hires new
+people (good for students switching from F-1/OPT). Low = mostly renewals of existing workers.
+
+Speed (≈500k filings): search < 70 ms, company page < 10 ms, role search 0.3–0.5 s.
+
 ## Tests
 
 ```bash
-python -m pytest                 # unit + pipeline tests
-DATABASE_URL=... python -m pytest   # also runs the PostgreSQL test
+python -m pytest        # quick tests (no database needed)
+```
+
+Database + API tests use a **separate test database**, so they never touch your real data:
+
+```bash
+docker exec sponsorscout-db createdb -U sponsorscout sponsorscout_test     # one time
+TEST_DATABASE_URL=postgresql://sponsorscout:sponsorscout@localhost:5433/sponsorscout_test python -m pytest
 ```
 
 ## Tech
 
-Python · pandas · PostgreSQL (pg_trgm fuzzy search) · Docker · pytest
+Python · FastAPI · pandas · PostgreSQL (pg_trgm fuzzy search) · Docker · pytest

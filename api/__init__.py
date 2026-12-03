@@ -1,0 +1,1 @@
+"""SponsorScout REST API (FastAPI)."""
