@@ -1,0 +1,22 @@
+# Starts the PostgreSQL database for SponsorScout.
+#   docker compose up -d      start it
+#   docker compose down       stop it (your data stays)
+services:
+  db:
+    image: postgres:16
+    container_name: sponsorscout-db
+    environment:
+      POSTGRES_USER: sponsorscout
+      POSTGRES_PASSWORD: sponsorscout
+      POSTGRES_DB: sponsorscout
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U sponsorscout"]
+      interval: 5s
+      retries: 10
+
+volumes:
+  pgdata:
