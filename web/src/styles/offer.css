@@ -1,0 +1,58 @@
+/* "Is my offer fair?" page */
+.lede-sm { color: var(--ink-2); max-width: 720px; margin-top: -0.4em; }
+.offer-form { margin-top: 18px; }
+.offer-form #o-salary { width: 170px; }
+.offer-form #o-city { width: 160px; }
+
+.offer-result { display: grid; gap: 18px; }
+.offer-main .kicker { color: var(--muted); font-weight: 500; }
+
+.offer-verdict { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 16px; margin: 6px 0 22px; }
+.offer-verdict p { margin: 0; font-size: clamp(1.05rem, 2.2vw, 1.3rem); }
+.verdict-chip { font: 700 0.85rem var(--head); padding: 6px 12px; border-radius: 8px; border: 1.5px solid; transform: rotate(-2deg); }
+.v-good { color: var(--green); background: var(--green-bg); }
+.v-mixed { color: var(--ink-2); background: #f0eee7; }
+.v-low { color: var(--amber); background: var(--amber-bg); }
+
+/* the "where you rank" bar */
+.meter { margin: 8px 0 26px; padding-top: 30px; }
+.meter-track { position: relative; height: 14px; border-radius: 99px; background: linear-gradient(90deg, #f3e3cf, #f0eee7 45%, var(--green-soft)); }
+.meter-fill { position: absolute; inset: 0 auto 0 0; border-radius: 99px; background: transparent; }
+.meter-pin { position: absolute; top: 50%; width: 22px; height: 22px; margin-left: -11px; transform: translateY(-50%); border-radius: 50%; background: var(--ink); border: 3px solid #fff; box-shadow: var(--shadow); }
+.meter-pin span { position: absolute; bottom: 26px; left: 50%; transform: translateX(-50%); font: 700 0.75rem var(--head); background: var(--ink); color: #fff; padding: 2px 8px; border-radius: 6px; white-space: nowrap; }
+.meter-scale { display: flex; justify-content: space-between; font-size: 0.78rem; color: var(--muted); margin-top: 8px; }
+
+/* level answer */
+.level-answer { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; margin-bottom: 16px; }
+.level-answer p { flex-basis: 100%; margin: 4px 0 0; color: var(--ink-2); }
+.level-big { font: 700 clamp(1.8rem, 4vw, 2.4rem) var(--head); color: var(--green); }
+.tickets { display: inline-flex; gap: 5px; }
+.ticket { width: 26px; height: 16px; border-radius: 4px; border: 1.5px dashed var(--line); }
+.ticket.on { background: var(--green); border: 1.5px solid var(--green); }
+
+.ladder { list-style: none; padding: 0; margin: 0 0 12px; display: grid; gap: 6px; }
+.ladder li {
+  display: grid; grid-template-columns: 76px minmax(0, 1fr) minmax(0, 1.2fr) 80px auto; align-items: center; gap: 10px;
+  padding: 10px 14px; border-radius: 10px; background: #f6f4ee; font-size: 0.92rem;
+}
+.ladder li.you { background: var(--green-bg); outline: 2px solid var(--green); }
+.ladder-lv { font-weight: 700; }
+.ladder-name { color: var(--muted); }
+.ladder-wage { font-variant-numeric: tabular-nums; }
+.ladder-ent { color: var(--ink-2); text-align: right; white-space: nowrap; }
+.you-tag { font: 700 0.7rem var(--head); text-transform: uppercase; color: #fff; background: var(--green); border-radius: 6px; padding: 2px 7px; }
+
+.how-offer { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
+.how-offer ol { padding-left: 1.2em; color: var(--ink-2); margin: 0; }
+.how-offer li { margin-bottom: 6px; }
+.entries-list { list-style: none; padding: 0; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.entries-list li { background: #f6f4ee; border-radius: 8px; padding: 8px 10px; }
+
+@media (max-width: 760px) {
+  .how-offer { grid-template-columns: 1fr; }
+  .ladder li { grid-template-columns: 64px minmax(0, 1fr) auto; }
+  .ladder-name { display: none; }
+  .ladder-ent { grid-column: 2; text-align: left; font-size: 0.82rem; }
+  .you-tag { grid-row: 1; grid-column: 3; }
+  .offer-form #o-salary, .offer-form #o-city { width: 100%; }
+}

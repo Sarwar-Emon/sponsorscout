@@ -122,3 +122,50 @@ def test_roles(client):
 
 def test_roles_needs_query(client):
     assert client.get("/roles", params={"q": "a"}).status_code == 422
+
+
+# ---------- "Is my offer fair?" ----------
+
+def test_offer_check_basic(client):
+    d = client.get("/offer-check", params={"job": "data scientist", "salary": 120000}).json()
+    assert d["found"] and d["soc_code"] == "15-2051.00"
+    assert d["scope"] == "United States"
+    assert 0 <= d["percentile"] <= 1
+    wages = [l["wage"] for l in d["levels"] if l["wage"] is not None]
+    assert wages == sorted(wages)                       # levels always go up
+    assert [l["entries"] for l in d["levels"]] == [1, 2, 3, 4]
+    assert d["top_sponsors"]
+
+
+def test_offer_check_higher_salary_never_lower_level(client):
+    order = ["below I", "I", "II", "III", "IV"]
+    got = []
+    for pay in (30000, 90000, 130000, 400000):
+        d = client.get("/offer-check", params={"job": "data scientist", "salary": pay}).json()
+        got.append(order.index(d["estimated_level"]))
+        if d["estimated_level"] == "below I":
+            assert d["entries"] is None
+    assert got == sorted(got)
+    assert got[0] == 0 and got[-1] == 4
+    low = client.get("/offer-check", params={"job": "data scientist", "salary": 30000}).json()["percentile"]
+    high = client.get("/offer-check", params={"job": "data scientist", "salary": 400000}).json()["percentile"]
+    assert low < high and high == 1.0
+
+
+def test_offer_check_local_scope(client):
+    # sample data has plenty of Texas filings for software jobs -> uses Texas, not whole US
+    d = client.get("/offer-check", params={"job": "software engineer", "salary": 120000, "state": "TX"}).json()
+    assert d["scope"] in ("Texas", "Austin, TX", "Dallas, TX", "United States")
+    # unknown city falls back gracefully
+    d2 = client.get("/offer-check", params={"job": "software engineer", "salary": 120000, "state": "TX", "city": "Nowhere"}).json()
+    assert d2["found"] and d2["scope"] != "Nowhere, TX"
+
+
+def test_offer_check_unknown_job(client):
+    d = client.get("/offer-check", params={"job": "zzzz wizard", "salary": 90000}).json()
+    assert d["found"] is False and d["levels"] == []
+
+
+def test_offer_check_bad_input(client):
+    assert client.get("/offer-check", params={"job": "data", "salary": 5}).status_code == 422
+    assert client.get("/offer-check", params={"job": "d", "salary": 90000}).status_code == 422

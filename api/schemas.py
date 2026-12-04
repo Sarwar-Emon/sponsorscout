@@ -103,3 +103,33 @@ class Overview(BaseModel):
     median_wage: float | None
     top_employers: list[EmployerSummary]
     top_states: list[CountItem]
+
+
+class LevelThreshold(BaseModel):
+    level: str              # I, II, III, IV
+    entries: int            # lottery entries under the 2026 weighted selection
+    wage: float | None      # estimated yearly wage needed to reach this level
+    filings: int            # how many filings this estimate is based on
+
+
+class OfferSponsor(BaseModel):
+    id: int
+    name: str
+    filings: int
+    median_wage: float | None
+
+
+class OfferCheck(BaseModel):
+    job: str
+    salary: float
+    found: bool
+    soc_code: str | None = None
+    soc_title: str | None = None
+    scope: str | None = None          # "Austin, TX" / "Texas" / "United States"
+    filings: int = 0
+    percentile: float | None = None   # 0..1 share of similar offers BELOW this salary
+    salary_range: SalaryRange | None = None
+    levels: list[LevelThreshold] = []
+    estimated_level: str | None = None   # I..IV, or "below I"
+    entries: int | None = None
+    top_sponsors: list[OfferSponsor] = []

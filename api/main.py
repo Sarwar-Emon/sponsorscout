@@ -19,6 +19,7 @@ from api.schemas import (
     EmployerDetail,
     EmployerList,
     FilingList,
+    OfferCheck,
     Overview,
     RoleSearch,
 )
@@ -46,7 +47,8 @@ app = FastAPI(
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],  # the React dev server
+    # any local dev server (5173, 5174, ...); add your real domain here when you deploy
+    allow_origin_regex=r"http://(localhost|127\.0\.0\.1)(:\d+)?",
     allow_methods=["GET"],
     allow_headers=["*"],
 )
@@ -262,3 +264,123 @@ def search_role(
         "salary": {k: summary[k] for k in ("p25", "median", "p75")},
         "employers": employers,
     }
+
+
+# ---------------------------------------------------------------------------
+LEVELS = ["I", "II", "III", "IV"]
+MIN_FILINGS = 30   # need at least this many filings to trust a city / state estimate
+
+
+@app.get("/offer-check", response_model=OfferCheck, tags=["offer"])
+def offer_check(
+    job: str = Query(..., min_length=2, description="Job title of your offer, e.g. 'Data Scientist'"),
+    salary: float = Query(..., gt=10_000, lt=2_000_000, description="Yearly salary offered (USD)"),
+    state: str | None = Query(None, description="Work state, e.g. TX"),
+    city: str | None = Query(None, description="Work city, e.g. Austin (optional)"),
+):
+    """Compare a job offer with similar H-1B offers, and ESTIMATE its wage level (I-IV).
+
+    Since 2026 the H-1B lottery is weighted by wage level: Level I = 1 entry ... Level IV = 4 entries.
+    The official level uses DOL's OEWS wage tables for the exact occupation (SOC) and area.
+    We estimate those thresholds from the prevailing wages written in real filings
+    for the same occupation and place - so treat it as a guide, not an official answer.
+    """
+    st = _state(state)
+    city_clean = (city or "").strip().title() or None
+    pat = f"%{job.strip()}%"
+    out = {"job": job.strip(), "salary": salary, "found": False}
+
+    # 1) which occupation (SOC) does this job title usually map to?
+    soc = db.one_row("""
+        SELECT soc_code, soc_title, count(*) AS n
+        FROM filings
+        WHERE (job_title ILIKE %(pat)s OR soc_title ILIKE %(pat)s) AND soc_code <> ''
+        GROUP BY soc_code, soc_title ORDER BY n DESC LIMIT 1
+    """, {"pat": pat})
+    if not soc:
+        return out
+
+    # 2) pick the most local area that has enough data
+    scopes = []
+    if st and city_clean:
+        scopes.append(("worksite_state = %(st)s AND worksite_city = %(city)s", f"{city_clean}, {st}"))
+    if st:
+        scopes.append(("worksite_state = %(st)s", _STATE_NAMES.get(st, st)))
+    scopes.append(("TRUE", "United States"))
+
+    params = {"soc": soc["soc_code"], "st": st, "city": city_clean, "salary": salary}
+    where, label = scopes[-1]
+    for w, lab in scopes:
+        n = db.one_row(f"SELECT count(*) AS n FROM filings WHERE soc_code = %(soc)s AND {w}", params)["n"]
+        if n >= MIN_FILINGS:
+            where, label = w, lab
+            break
+
+    # 3) where does this salary sit among similar offers?
+    stats = db.one_row(f"""
+        SELECT count(*) AS n,
+               avg((wage_annual < %(salary)s)::int)::float AS pct,
+               percentile_cont(0.25) WITHIN GROUP (ORDER BY wage_annual)::float AS p25,
+               percentile_cont(0.50) WITHIN GROUP (ORDER BY wage_annual)::float AS median,
+               percentile_cont(0.75) WITHIN GROUP (ORDER BY wage_annual)::float AS p75
+        FROM filings WHERE soc_code = %(soc)s AND {where} AND wage_annual IS NOT NULL
+    """, params)
+
+    # 4) estimated wage needed for each level = median prevailing wage at that level
+    rows = db.all_rows(f"""
+        SELECT wage_level AS level, count(*) AS n,
+               percentile_cont(0.5) WITHIN GROUP (ORDER BY prevailing_wage_annual)::float AS wage
+        FROM filings
+        WHERE soc_code = %(soc)s AND {where} AND wage_level IS NOT NULL AND prevailing_wage_annual IS NOT NULL
+        GROUP BY wage_level
+    """, params)
+    by_level = {r["level"]: r for r in rows}
+    levels, floor = [], 0.0
+    for i, lv in enumerate(LEVELS, start=1):
+        r = by_level.get(lv)
+        wage = r["wage"] if r else None
+        if wage is not None:
+            wage = max(wage, floor)          # levels must go up
+            floor = wage
+        levels.append({"level": lv, "entries": i, "wage": wage, "filings": r["n"] if r else 0})
+
+    known = [l for l in levels if l["wage"] is not None]
+    reached = [l for l in known if salary >= l["wage"]]
+    if reached:
+        est = reached[-1]["level"]
+        entries = reached[-1]["entries"]
+    elif known:
+        est, entries = "below I", None
+    else:
+        est, entries = None, None
+
+    sponsors = db.all_rows(f"""
+        SELECT e.id, e.display_name AS name, count(*) AS filings,
+               percentile_cont(0.5) WITHIN GROUP (ORDER BY f.wage_annual)::float AS median_wage
+        FROM filings f JOIN employers e ON e.id = f.employer_id
+        WHERE f.soc_code = %(soc)s AND {where.replace("worksite_", "f.worksite_")}
+        GROUP BY e.id ORDER BY filings DESC LIMIT 8
+    """, params)
+
+    return {
+        **out, "found": True,
+        "soc_code": soc["soc_code"], "soc_title": soc["soc_title"], "scope": label,
+        "filings": stats["n"], "percentile": stats["pct"],
+        "salary_range": {k: stats[k] for k in ("p25", "median", "p75")},
+        "levels": levels, "estimated_level": est, "entries": entries,
+        "top_sponsors": sponsors,
+    }
+
+
+_STATE_NAMES = {
+    "AL": "Alabama", "AK": "Alaska", "AZ": "Arizona", "AR": "Arkansas", "CA": "California", "CO": "Colorado",
+    "CT": "Connecticut", "DE": "Delaware", "DC": "District of Columbia", "FL": "Florida", "GA": "Georgia",
+    "HI": "Hawaii", "ID": "Idaho", "IL": "Illinois", "IN": "Indiana", "IA": "Iowa", "KS": "Kansas",
+    "KY": "Kentucky", "LA": "Louisiana", "ME": "Maine", "MD": "Maryland", "MA": "Massachusetts",
+    "MI": "Michigan", "MN": "Minnesota", "MS": "Mississippi", "MO": "Missouri", "MT": "Montana",
+    "NE": "Nebraska", "NV": "Nevada", "NH": "New Hampshire", "NJ": "New Jersey", "NM": "New Mexico",
+    "NY": "New York", "NC": "North Carolina", "ND": "North Dakota", "OH": "Ohio", "OK": "Oklahoma",
+    "OR": "Oregon", "PA": "Pennsylvania", "RI": "Rhode Island", "SC": "South Carolina", "SD": "South Dakota",
+    "TN": "Tennessee", "TX": "Texas", "UT": "Utah", "VT": "Vermont", "VA": "Virginia", "WA": "Washington",
+    "WV": "West Virginia", "WI": "Wisconsin", "WY": "Wyoming", "PR": "Puerto Rico", "GU": "Guam",
+}

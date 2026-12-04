@@ -20,6 +20,9 @@ from pipeline.clean import (
     ("Bank of America, N.A.", "BANK OF AMERICA"),
     ("Deloitte & Touche LLP", "DELOITTE AND TOUCHE"),
     ("Acme Corp dba Acme Labs", "ACME"),
+    ("AKA Comp Solutions, Inc.", "AKA COMP SOLUTIONS"),   # real company, name starts with AKA
+    ("DBA Consulting LLC", "DBA CONSULTING"),
+    ("LLC", "LLC"),
     ("  ", ""),
     (None, ""),
 ])

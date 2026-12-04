@@ -17,8 +17,8 @@ can hire **without the H-1B lottery** (universities and research institutes).
 |---|---|---|
 | 1 | Data pipeline: DOL files → clean → PostgreSQL | ✅ done |
 | 2 | API (FastAPI): search companies, company details, role stats | ✅ done |
-| 3 | Frontend (React): search, company page with charts, no-lottery list | next |
-| 4 | Lottery odds checker (wage level I–IV) | |
+| 3 | Frontend (React): search, company page with charts, no-lottery list | ✅ done |
+| 4 | "Is my offer fair?" — salary rank + estimated wage level & lottery entries; yearly trend | ✅ done |
 | 5 | Job feed + resume match | |
 | 6 | Deploy | |
 
@@ -44,6 +44,13 @@ Things to know (shown in the app too):
 
 ```
 sponsorscout/
+├── web/                React + TypeScript website (Vite)
+│   └── src/
+│       ├── pages/      Home, Companies, Company, Jobs, NoLottery, About
+│       ├── components/ SearchBar, EmployerCard, Charts, Filters, Layout, Status
+│       ├── api/        client.ts - every call to the API + data types
+│       ├── lib/        formatting helpers, useApi hook
+│       └── styles/     CSS, one file per area (global.css = colors & fonts)
 ├── api/
 │   ├── main.py         the API endpoints (FastAPI)
 │   ├── schemas.py      shape of every JSON response
@@ -159,6 +166,7 @@ Open **http://localhost:8000/docs** — every endpoint can be tried in the brows
 | `GET /employers/{id}` | one company: filings per year, salary range, top jobs, top cities, wage levels I–IV, new-hire share |
 | `GET /employers/{id}/filings` | the individual filings (filter by `title`, `state`) |
 | `GET /roles?q=data scientist&state=TX` | who sponsors this job, how many, and what they pay |
+| `GET /offer-check?job=Data Scientist&salary=95000&state=TX&city=Austin` | where the salary ranks among similar H-1B offers + **estimated wage level I–IV** and lottery entries (I=1 … IV=4) |
 | `GET /health` | is the API + database alive |
 
 Examples:
@@ -173,6 +181,42 @@ curl "http://localhost:8000/roles?q=software%20engineer&state=TX"
 people (good for students switching from F-1/OPT). Low = mostly renewals of existing workers.
 
 Speed (≈500k filings): search < 70 ms, company page < 10 ms, role search 0.3–0.5 s.
+
+## Website (Phase 3)
+
+Needs the API running (see above). In a **second terminal**:
+
+```bash
+cd web
+npm install        # first time only
+npm run dev
+```
+
+Open **http://localhost:5173**.
+
+| Page | Address | What it shows |
+|---|---|---|
+| Home | `/` | search box, headline numbers, biggest sponsors, top states |
+| Companies | `/companies?q=google` | search results with filters (state, no-lottery, sort) — shareable URL |
+| Company | `/companies/:id` | sponsors? yes/no, filings per year, new hires vs renewals, salary range, wage levels, top jobs & cities, every filing |
+| Jobs | `/jobs?q=data scientist&state=TX` | who sponsors this job and what they pay |
+| Offer check | `/offer?job=Data Scientist&salary=95000&state=TX` | "Is my offer fair?" — rank, salary range, estimated wage level, lottery entries |
+| No-lottery | `/no-lottery?state=AL` | likely cap-exempt employers |
+| About | `/about` | where the data comes from and what it can't tell you |
+
+The API address is set in `web/.env` (`VITE_API_URL`, default `http://localhost:8000`).
+
+### How the wage-level estimate works
+
+Since the FY2027 lottery (March 2026), H-1B selection is **weighted**: Level I = 1 entry, II = 2, III = 3, IV = 4.
+The official level is the highest OEWS level the salary reaches for the job's occupation code (SOC) and area.
+
+We don't use the OEWS tables yet. Instead `/offer-check`:
+1. finds the most common occupation code (SOC) for the job title,
+2. picks the most local area with ≥ 30 filings (city → state → whole U.S.),
+3. takes the **median prevailing wage** written in filings at each level as that level's threshold.
+
+It's shown as an *estimate*. A future upgrade: load DOL's OEWS wage tables for exact thresholds.
 
 ## Tests
 
@@ -189,4 +233,4 @@ TEST_DATABASE_URL=postgresql://sponsorscout:sponsorscout@localhost:5433/sponsors
 
 ## Tech
 
-Python · FastAPI · pandas · PostgreSQL (pg_trgm fuzzy search) · Docker · pytest
+React · TypeScript · Vite · Recharts · Python · FastAPI · pandas · PostgreSQL (pg_trgm fuzzy search) · Docker · pytest

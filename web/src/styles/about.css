@@ -1,0 +1,13 @@
+/* About page */
+.prose { max-width: 760px; }
+.prose h2 { margin-top: 1.6em; }
+.prose p, .prose li { color: var(--ink-2); }
+.defs { display: grid; grid-template-columns: max-content 1fr; gap: 10px 20px; margin: 0; }
+.defs dt { font-weight: 700; }
+.defs dd { margin: 0; color: var(--ink-2); }
+.intro { max-width: 860px; }
+
+@media (max-width: 600px) {
+  .defs { grid-template-columns: 1fr; gap: 2px; }
+  .defs dd { margin-bottom: 10px; }
+}

@@ -1,0 +1,18 @@
+/* The main search box */
+.searchbar { display: flex; flex-direction: column; gap: 10px; max-width: 640px; }
+.modes { display: inline-flex; gap: 4px; padding: 4px; background: #ebe8df; border-radius: 12px; width: fit-content; }
+.modes button { font: 600 14px var(--body); border: 0; background: transparent; padding: 8px 14px; border-radius: 9px; cursor: pointer; color: var(--ink-2); min-height: 36px; }
+.modes button.on { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1); }
+
+.field { display: flex; gap: 8px; background: var(--card); border: 1.5px solid var(--line); border-radius: 14px; padding: 6px; box-shadow: var(--shadow); }
+.field:focus-within { border-color: var(--green); box-shadow: 0 0 0 4px var(--green-bg); }
+.field input { flex: 1; border: 0; outline: none; font: 16px var(--body); padding: 0 12px; min-height: 44px; background: transparent; color: var(--ink); }
+.go { border: 0; border-radius: 10px; background: var(--green); color: #fff; font: 600 15px var(--body); padding: 0 22px; cursor: pointer; min-height: 44px; }
+.go:hover { background: var(--ink); }
+
+.searchbar.big .field input { font-size: 18px; min-height: 52px; }
+.searchbar.big .go { min-height: 52px; padding: 0 26px; }
+
+@media (max-width: 480px) {
+  .go { padding: 0 14px; }
+}

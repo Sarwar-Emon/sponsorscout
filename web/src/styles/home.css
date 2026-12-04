@@ -1,0 +1,34 @@
+/* Home page */
+.hero { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 40px; align-items: center; padding: 16px 0 48px; }
+.hero h1 { font-size: clamp(2.1rem, 5vw, 3.4rem); line-height: 1.05; margin-bottom: 0.4em; }
+.lede { font-size: 1.12rem; color: var(--ink-2); max-width: 600px; margin-bottom: 1.4em; }
+.try { margin-top: 14px; font-size: 0.92rem; color: var(--muted); }
+
+.hero-card {
+  position: relative; background: var(--ink); color: #fff; border-radius: 22px; padding: 28px;
+  box-shadow: 0 30px 60px -30px rgba(20, 23, 31, 0.6); overflow: hidden;
+}
+.hero-card::after {   /* a faint passport-stamp ring */
+  content: ""; position: absolute; right: -60px; top: -60px; width: 220px; height: 220px; border-radius: 50%;
+  border: 3px dashed rgba(185, 227, 211, 0.25); pointer-events: none;
+}
+.hero-card .status { color: #c9ccd6; }
+.hero-card .status-error { color: #ffd7d7; background: rgba(255, 255, 255, 0.06); border-color: rgba(255, 255, 255, 0.15); }
+.hero-card-k { color: var(--green-soft); font-weight: 600; font-size: 0.9rem; }
+.big-nums { display: grid; grid-template-columns: 1fr 1fr; gap: 22px 18px; margin: 10px 0 0; }
+.big-nums dt { font-size: 0.82rem; color: #b6bac6; }
+.big-nums dd { margin: 0; font: 700 clamp(1.6rem, 3vw, 2.2rem) var(--head); letter-spacing: -0.02em; font-variant-numeric: tabular-nums; }
+
+.home-grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 24px; align-items: start; margin-bottom: 56px; }
+.home-grid .cards { grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); }
+
+.how { border-top: 1px solid var(--line); padding-top: 36px; }
+.how ol { list-style: none; padding: 0; margin: 18px 0 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; counter-reset: step; }
+.how li { counter-increment: step; background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; }
+.how li::before { content: counter(step); display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; border: 2px dashed var(--green); color: var(--green); font: 700 15px var(--head); margin-bottom: 10px; }
+.how p { color: var(--ink-2); margin: 0; }
+
+@media (max-width: 900px) {
+  .hero, .home-grid { grid-template-columns: 1fr; }
+  .how ol { grid-template-columns: 1fr; }
+}
