@@ -11,11 +11,15 @@ from __future__ import annotations
 import time
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 from api import db
+from api.ask.llm import AINotConfigured
+from api.ask.service import AskError, RateLimiter, ask
 from api.schemas import (
+    AskRequest,
+    AskResponse,
     EmployerDetail,
     EmployerList,
     FilingList,
@@ -49,7 +53,7 @@ app.add_middleware(
     CORSMiddleware,
     # any local dev server (5173, 5174, ...); add your real domain here when you deploy
     allow_origin_regex=r"http://(localhost|127\.0\.0\.1)(:\d+)?",
-    allow_methods=["GET"],
+    allow_methods=["GET", "POST"],
     allow_headers=["*"],
 )
 
@@ -405,3 +409,22 @@ _STATE_NAMES = {
     "TN": "Tennessee", "TX": "Texas", "UT": "Utah", "VT": "Vermont", "VA": "Virginia", "WA": "Washington",
     "WV": "West Virginia", "WI": "Wisconsin", "WY": "Wyoming", "PR": "Puerto Rico", "GU": "Guam",
 }
+
+
+# ---------------------------------------------------------------------------
+_ask_limit = RateLimiter(per_hour=30)
+
+
+@app.post("/ask", response_model=AskResponse, tags=["ai"])
+def ask_question(body: AskRequest, request: Request):
+    """Ask a question in plain English. AI (Gemini) writes a safe read-only SQL query,
+    we run it, and the AI explains the result. Needs GEMINI_API_KEY in .env."""
+    who = request.headers.get("x-forwarded-for", "").split(",")[0].strip() or (request.client.host if request.client else "?")
+    if not _ask_limit.allow(who):
+        raise HTTPException(429, "Too many questions. Please wait a bit and try again.")
+    try:
+        return ask(body.question)
+    except AINotConfigured as e:
+        raise HTTPException(503, str(e))
+    except AskError as e:
+        raise HTTPException(422, str(e))

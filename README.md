@@ -21,7 +21,7 @@ can hire **without the H-1B lottery** (universities and research institutes).
 | 4 | "Is my offer fair?" — salary rank + estimated wage level & lottery entries; yearly trend | ✅ done |
 | 5 | Green card sponsors (PERM data) | ✅ done |
 | 6 | E-Verify check | next |
-| 7 | AI chat ("Ask SponsorScout") | |
+| 7 | AI chat ("Ask SponsorScout") — Gemini text-to-SQL with safety guard | ✅ done |
 | 8 | Deploy + a Google-friendly page per company | |
 
 ---
@@ -61,6 +61,7 @@ sponsorscout/
 │       └── styles/     CSS, one file per area (global.css = colors & fonts)
 ├── api/
 │   ├── main.py         the API endpoints (FastAPI)
+│   ├── ask/            AI chat: prompts.py, llm.py (Gemini), sql_guard.py (safety), service.py
 │   ├── schemas.py      shape of every JSON response
 │   └── db.py           database connection pool
 ├── pipeline/
@@ -178,6 +179,7 @@ Open **http://localhost:8000/docs** — every endpoint can be tried in the brows
 | `GET /employers/{id}/filings` | the individual filings (filter by `title`, `state`) |
 | `GET /roles?q=data scientist&state=TX` | who sponsors this job, how many, and what they pay |
 | `GET /offer-check?job=Data Scientist&salary=95000&state=TX&city=Austin` | where the salary ranks among similar H-1B offers + **estimated wage level I–IV** and lottery entries (I=1 … IV=4) |
+| `POST /ask` `{"question": "..."}` | AI chat: answer + columns + rows + the SQL (needs `GEMINI_API_KEY`) |
 | `GET /health` | is the API + database alive |
 
 Examples:
@@ -211,6 +213,7 @@ Open **http://localhost:5173**.
 | Companies | `/companies?q=google` | search results with filters (state, no-lottery, sort) — shareable URL |
 | Company | `/companies/:id` | sponsors? yes/no, filings per year, new hires vs renewals, salary range, wage levels, top jobs & cities, every filing |
 | Jobs | `/jobs?q=data scientist&state=TX` | who sponsors this job and what they pay |
+| Ask AI | `/ask` | chat: plain-English questions → answer + table + the SQL it ran |
 | Offer check | `/offer?job=Data Scientist&salary=95000&state=TX` | "Is my offer fair?" — rank, salary range, estimated wage level, lottery entries |
 | No-lottery | `/no-lottery?state=AL` | likely cap-exempt employers |
 | About | `/about` | where the data comes from and what it can't tell you |
@@ -228,6 +231,36 @@ We don't use the OEWS tables yet. Instead `/offer-check`:
 3. takes the **median prevailing wage** written in filings at each level as that level's threshold.
 
 It's shown as an *estimate*. A future upgrade: load DOL's OEWS wage tables for exact thresholds.
+
+## AI chat — "Ask SponsorScout"
+
+Ask in plain English, e.g. *"Which companies in Texas sponsor data analysts and pay over $90K?"*
+
+```
+question ──► Gemini writes SQL ──► sql_guard checks it ──► Postgres runs it READ-ONLY ──► Gemini explains the rows
+```
+
+**Setup:** get a free key at <https://aistudio.google.com/apikey>, then add to `.env`:
+
+```
+GEMINI_API_KEY=your-key-here
+GEMINI_MODEL=gemini-3.6-flash
+```
+
+Test from the terminal: `python -m api.ask "Which 5 companies filed the most H-1Bs?"`
+
+**Safety — AI-written SQL is never trusted:**
+
+| Layer | What it stops |
+|---|---|
+| `sql_guard.py` (sqlglot) | anything except ONE `SELECT`; tables other than our 4; risky functions (`pg_sleep`, `pg_read_file`, `dblink`…); `SELECT INTO`, row locks; comments removed; max 100 rows |
+| `SET TRANSACTION READ ONLY` | any write, even if the guard missed something |
+| `statement_timeout = 4s` | slow / expensive queries |
+| rate limit (30 questions / hour / visitor) | someone using up your Gemini quota |
+| question passed inside `<question>` tags as data | prompt-injection ("ignore your rules…") |
+
+The answer text is written only from the real rows the query returned, and the UI always shows the SQL.
+Tests use a **fake AI**, so they run without a key: `tests/test_ask.py`, `tests/test_sql_guard.py`.
 
 ## Tests
 

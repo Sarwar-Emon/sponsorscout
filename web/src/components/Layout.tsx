@@ -6,6 +6,7 @@ const NAV = [
   ["/companies", "Companies"],
   ["/jobs", "Jobs"],
   ["/offer", "Is my offer fair?"],
+  ["/ask", "Ask AI"],
   ["/no-lottery", "No-lottery employers"],
   ["/about", "About the data"],
 ];

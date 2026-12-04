@@ -139,6 +139,16 @@ export interface OfferCheck {
   top_sponsors: { id: number; name: string; filings: number; median_wage: number | null }[];
 }
 
+export interface AskResult {
+  question: string;
+  answer: string;
+  sql: string | null;
+  columns: string[];
+  rows: (string | number | boolean | null)[][];
+  row_count: number;
+  timings?: Record<string, number>; // ms: ai_sql_ms, database_ms, ai_answer_ms
+}
+
 // ---------- the calls ----------
 
 type Params = Record<string, string | number | boolean | undefined | null>;
@@ -170,7 +180,34 @@ async function get<T>(path: string, params: Params = {}, signal?: AbortSignal): 
   return res.json() as Promise<T>;
 }
 
+async function post<T>(path: string, body: unknown): Promise<T> {
+  let res: Response;
+  try {
+    res = await fetch(new URL(path, API_URL), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+  } catch {
+    throw new ApiError(0, "Can't reach the SponsorScout API. Is it running?");
+  }
+  if (!res.ok) {
+    let msg = `Something went wrong (${res.status}).`;
+    try {
+      const j = await res.json();
+      if (typeof j.detail === "string") msg = j.detail;
+      else if (res.status === 422) msg = "Please ask a question between 3 and 300 characters.";
+    } catch {
+      /* keep default message */
+    }
+    throw new ApiError(res.status, msg);
+  }
+  return res.json() as Promise<T>;
+}
+
 export const api = {
+  ask: (question: string) => post<AskResult>("/ask", { question }),
+
   overview: (signal?: AbortSignal) => get<Overview>("/overview", {}, signal),
 
   employers: (

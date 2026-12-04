@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from pydantic import BaseModel
+from typing import Any
+
+from pydantic import BaseModel, Field
 
 
 class EmployerSummary(BaseModel):
@@ -144,3 +146,17 @@ class OfferCheck(BaseModel):
     estimated_level: str | None = None   # I..IV, or "below I"
     entries: int | None = None
     top_sponsors: list[OfferSponsor] = []
+
+
+class AskRequest(BaseModel):
+    question: str = Field(..., min_length=3, max_length=300)
+
+
+class AskResponse(BaseModel):
+    question: str
+    answer: str
+    sql: str | None
+    columns: list[str]
+    rows: list[list[Any]]
+    row_count: int
+    timings: dict[str, int] = {}      # how long each step took (milliseconds)
