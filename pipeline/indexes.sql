@@ -10,4 +10,7 @@ CREATE INDEX IF NOT EXISTS filings_year          ON filings (fiscal_year);
 CREATE INDEX IF NOT EXISTS filings_title_trgm    ON filings USING gin (job_title gin_trgm_ops);
 CREATE INDEX IF NOT EXISTS filings_soc_trgm      ON filings USING gin (soc_title gin_trgm_ops);
 
+CREATE INDEX IF NOT EXISTS perm_employer         ON perm_filings (employer_id);
+CREATE INDEX IF NOT EXISTS employers_perm        ON employers (perm_filings DESC);
+
 ANALYZE;

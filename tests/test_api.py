@@ -25,8 +25,14 @@ def client():
     from api import db
     db.close()
 
+    from pipeline.load import attach_perm
+    from pipeline.make_sample import make_perm
+    from pipeline.perm import transform_perm
+
     clean = transform(make(n=400, seed=7).astype(str))
-    write_to_db(os.environ["TEST_DATABASE_URL"], *build_tables(clean))
+    employers, filings, stats = build_tables(clean)
+    employers, perm = attach_perm(employers, transform_perm(make_perm().astype(str)))
+    write_to_db(os.environ["TEST_DATABASE_URL"], employers, filings, stats, perm)
     with TestClient(app) as c:
         yield c
 
@@ -169,3 +175,29 @@ def test_offer_check_unknown_job(client):
 def test_offer_check_bad_input(client):
     assert client.get("/offer-check", params={"job": "data", "salary": 5}).status_code == 422
     assert client.get("/offer-check", params={"job": "d", "salary": 90000}).status_code == 422
+
+
+# ---------- green card (PERM) ----------
+
+def test_green_card_fields(client):
+    acme = client.get("/employers", params={"q": "acme cloud"}).json()["results"][0]
+    assert acme["perm_filings"] > 0
+    peach = client.get("/employers", params={"q": "peachtree"}).json()["results"][0]
+    assert peach["perm_filings"] == 0
+
+    d = client.get(f"/employers/{acme['id']}").json()
+    assert d["green_card"]["filings"] == acme["perm_filings"]
+    assert sum(y["filings"] for y in d["green_card"]["years"]) == acme["perm_filings"]
+    assert d["green_card"]["top_jobs"]
+    p = client.get(f"/employers/{peach['id']}").json()["green_card"]
+    assert p == {"filings": 0, "median_wage": None, "years": [], "top_jobs": []}
+
+
+def test_green_card_filter_and_sort(client):
+    d = client.get("/employers", params={"green_card": True}).json()
+    assert d["total"] == 4 and all(r["perm_filings"] > 0 for r in d["results"])
+    s = client.get("/employers", params={"sort": "green_cards"}).json()["results"]
+    counts = [r["perm_filings"] for r in s]
+    assert counts == sorted(counts, reverse=True)
+    o = client.get("/overview").json()
+    assert o["green_card_employers"] == 4 and o["green_card_filings"] > 0

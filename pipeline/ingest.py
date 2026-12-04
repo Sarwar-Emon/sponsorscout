@@ -49,8 +49,8 @@ COLUMNS = [
 KEEP_STATUS = {"CERTIFIED", "CERTIFIED-WITHDRAWN"}
 
 
-def _read_one(path: Path) -> pd.DataFrame:
-    """Read one Excel file (or its parquet cache)."""
+def _read_one(path: Path, columns: list[str] = COLUMNS) -> pd.DataFrame:
+    """Read one Excel file (or its parquet cache), keeping only `columns`."""
     CACHE.mkdir(parents=True, exist_ok=True)
     cached = CACHE / (path.stem + ".parquet")
     if cached.exists() and cached.stat().st_mtime >= path.stat().st_mtime:
@@ -59,17 +59,17 @@ def _read_one(path: Path) -> pd.DataFrame:
     t = time.time()
     print(f"  reading {path.name} (this can take a few minutes)...", flush=True)
     if path.suffix.lower() == ".csv":
-        df = pd.read_csv(path, dtype=str, usecols=lambda c: c.strip().upper() in COLUMNS)
+        df = pd.read_csv(path, dtype=str, usecols=lambda c: c.strip().upper() in columns)
     else:
         df = pd.read_excel(
             path, dtype=str, engine="openpyxl",
-            usecols=lambda c: str(c).strip().upper() in COLUMNS,
+            usecols=lambda c: str(c).strip().upper() in columns,
         )
     df.columns = [str(c).strip().upper() for c in df.columns]
-    missing = [c for c in COLUMNS if c not in df.columns]
+    missing = [c for c in columns if c not in df.columns]
     for c in missing:            # older files may miss a column or two
         df[c] = None
-    df = df[COLUMNS]
+    df = df[columns]
     df.to_parquet(cached, index=False)
     print(f"    {len(df):,} rows in {time.time() - t:.0f}s", flush=True)
     return df
@@ -150,7 +150,10 @@ def main(argv: list[str] | None = None) -> int:
               "Download them first - see README.md, step 2.")
         return 1
 
-    print(f"Found {len(files)} file(s):")
+    from pipeline import perm   # green card (PERM) files, if you downloaded any
+    perm.ingest_folder(args.raw, args.out.parent / "perm.parquet")
+
+    print(f"\nH-1B (LCA): found {len(files)} file(s):")
     parts = []
     for f in files:
         raw = _read_one(f)

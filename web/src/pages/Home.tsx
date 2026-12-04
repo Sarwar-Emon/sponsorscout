@@ -5,7 +5,7 @@ import EmployerCard from "../components/EmployerCard";
 import SearchBar from "../components/SearchBar";
 import { BarList } from "../components/Charts";
 import { ErrorBox, Loading } from "../components/Status";
-import { moneyShort, num, stateName } from "../lib/format";
+import { num, stateName } from "../lib/format";
 import { useApi } from "../lib/useApi";
 import "../styles/home.css";
 
@@ -53,8 +53,8 @@ export default function Home() {
                   <dd>{num(data.cap_exempt_employers)}</dd>
                 </div>
                 <div>
-                  <dt>Median salary</dt>
-                  <dd>{moneyShort(data.median_wage)}</dd>
+                  <dt>Also sponsor green cards</dt>
+                  <dd>{num(data.green_card_employers)}</dd>
                 </div>
               </dl>
             </>

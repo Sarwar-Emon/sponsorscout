@@ -16,6 +16,7 @@ class EmployerSummary(BaseModel):
     new_hire_share: float | None      # 0..1 - how many filings were brand-new H-1B workers
     median_wage: float | None
     last_year: int | None
+    perm_filings: int = 0             # green card (PERM) certifications
 
 
 class EmployerList(BaseModel):
@@ -48,6 +49,13 @@ class SalaryRange(BaseModel):
     p75: float | None
 
 
+class GreenCard(BaseModel):
+    filings: int
+    median_wage: float | None
+    years: list[CountItem]            # label = fiscal year
+    top_jobs: list[CountItem]
+
+
 class EmployerDetail(EmployerSummary):
     naics_code: str | None
     total_positions: int
@@ -57,6 +65,7 @@ class EmployerDetail(EmployerSummary):
     top_jobs: list[CountItem]
     top_locations: list[CountItem]
     wage_levels: list[WageLevel]
+    green_card: GreenCard
 
 
 class Filing(BaseModel):
@@ -101,6 +110,8 @@ class Overview(BaseModel):
     total_employers: int
     cap_exempt_employers: int
     median_wage: float | None
+    green_card_employers: int = 0
+    green_card_filings: int = 0
     top_employers: list[EmployerSummary]
     top_states: list[CountItem]
 

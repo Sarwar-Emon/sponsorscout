@@ -58,13 +58,14 @@ EMPLOYER_COLS = """
     e.id, e.display_name AS name, e.city, e.state, e.likely_cap_exempt,
     e.total_filings, e.new_employment,
     LEAST(1.0, e.new_employment::float / NULLIF(e.total_positions, 0)) AS new_hire_share,
-    e.median_wage::float AS median_wage, e.last_year
+    e.median_wage::float AS median_wage, e.last_year, e.perm_filings
 """
 
 SORTS = {
     "filings": "e.total_filings DESC",
     "new_hires": "e.new_employment DESC, e.total_filings DESC",
     "wage": "e.median_wage DESC NULLS LAST, e.total_filings DESC",
+    "green_cards": "e.perm_filings DESC, e.total_filings DESC",
 }
 
 
@@ -99,7 +100,9 @@ def overview():
                (SELECT count(*) FROM employers WHERE likely_cap_exempt) AS cap_exempt_employers,
                (SELECT percentile_cont(0.5) WITHIN GROUP (ORDER BY wage_annual)
                   FROM filings)::float                                AS median_wage,
-               (SELECT array_agg(DISTINCT fiscal_year ORDER BY fiscal_year) FROM filings) AS fiscal_years
+               (SELECT array_agg(DISTINCT fiscal_year ORDER BY fiscal_year) FROM filings) AS fiscal_years,
+               (SELECT count(*) FROM employers WHERE perm_filings > 0)  AS green_card_employers,
+               (SELECT count(*) FROM perm_filings)                     AS green_card_filings
     """)
     top = db.all_rows(f"SELECT {EMPLOYER_COLS} FROM employers e ORDER BY e.total_filings DESC LIMIT 10")
     states = db.all_rows("""
@@ -120,7 +123,8 @@ def search_employers(
     q: str = Query("", description="Company name. Typos are OK: 'gogle' finds Google."),
     state: str | None = Query(None, description="2-letter state, e.g. TX"),
     cap_exempt: bool = Query(False, description="Only employers that are likely cap-exempt (no lottery)"),
-    sort: str | None = Query(None, description="filings | new_hires | wage (default: best match)"),
+    green_card: bool = Query(False, description="Only employers that also sponsored green cards (PERM)"),
+    sort: str | None = Query(None, description="filings | new_hires | wage | green_cards (default: best match)"),
     limit: int = Query(20, ge=1, le=100),
     offset: int = Query(0, ge=0),
 ):
@@ -145,9 +149,10 @@ def search_employers(
         WHERE (%(q)s = '' OR e.name_key ILIKE '%%' || %(q)s || '%%' OR e.name_key %% %(q)s)
           AND (%(state)s::text IS NULL OR e.state = %(state)s)
           AND (NOT %(cap)s OR e.likely_cap_exempt)
+          AND (NOT %(gc)s OR e.perm_filings > 0)
         ORDER BY {order}
         LIMIT %(limit)s OFFSET %(offset)s
-    """, {"q": key, "state": st, "cap": cap_exempt, "limit": limit, "offset": offset})
+    """, {"q": key, "state": st, "cap": cap_exempt, "gc": green_card, "limit": limit, "offset": offset})
     total = rows[0]["_total"] if rows else 0
     return {"total": total, "results": rows}
 
@@ -191,8 +196,24 @@ def employer_detail(employer_id: int):
         FROM filings WHERE employer_id = %(id)s AND wage_level IS NOT NULL
         GROUP BY wage_level ORDER BY wage_level
     """, p)
+    gc = db.one_row("""
+        SELECT count(*) AS filings,
+               percentile_cont(0.5) WITHIN GROUP (ORDER BY wage_annual)::float AS median_wage
+        FROM perm_filings WHERE employer_id = %(id)s
+    """, p)
+    gc_years = db.all_rows("""
+        SELECT fiscal_year::text AS label, count(*) AS filings
+        FROM perm_filings WHERE employer_id = %(id)s GROUP BY fiscal_year ORDER BY fiscal_year
+    """, p)
+    gc_jobs = db.all_rows("""
+        SELECT job_title AS label, count(*) AS filings,
+               percentile_cont(0.5) WITHIN GROUP (ORDER BY wage_annual)::float AS median_wage
+        FROM perm_filings WHERE employer_id = %(id)s AND job_title <> ''
+        GROUP BY job_title ORDER BY filings DESC LIMIT 8
+    """, p)
     return {**emp, "salary": salary, "years": years, "top_jobs": jobs,
-            "top_locations": places, "wage_levels": levels}
+            "top_locations": places, "wage_levels": levels,
+            "green_card": {**gc, "years": gc_years, "top_jobs": gc_jobs}}
 
 
 @app.get("/employers/{employer_id}/filings", response_model=FilingList, tags=["employers"])

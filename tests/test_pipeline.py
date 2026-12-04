@@ -78,3 +78,49 @@ def test_load_into_postgres(clean):
             "WHERE name_key % 'ACMEE CLOD' ORDER BY similarity(name_key, 'ACMEE CLOD') DESC LIMIT 1"
         ).fetchone()
         assert hit and "acme" in hit[0].lower()
+
+
+# ---------- green card (PERM) ----------
+
+def test_perm_transform_and_match(clean):
+    from pipeline.load import attach_perm
+    from pipeline.make_sample import make_perm
+    from pipeline.perm import transform_perm
+
+    raw = make_perm().astype(str)
+    perm = transform_perm(raw)
+    ok = raw["CASE_STATUS"].str.upper().isin(["CERTIFIED", "CERTIFIED-EXPIRED"])
+    assert len(perm) == ok.sum()
+    assert perm["wage_annual"].notna().all()
+
+    employers, _, _ = build_tables(clean)
+    assert (employers["perm_filings"] == 0).all()
+    employers, table = attach_perm(employers, perm)
+    has = dict(zip(employers["name_key"], employers["perm_filings"]))
+    assert has["ACME CLOUD"] > 0 and has["BLUEFIN ANALYTICS"] > 0
+    assert has["SMALL STARTUP"] > 0                 # matched by name (no FEIN)
+    assert has["PEACHTREE HEALTH SYSTEMS"] == 0
+    # company with green cards but no H-1B is dropped
+    assert len(table) == len(perm) - (perm["name_key"] == "GREEN CARD ONLY").sum()
+    assert employers["perm_filings"].sum() == len(table)
+
+
+def test_perm_file_finder(tmp_path):
+    from pipeline.perm import find_perm_files
+    for name in ["PERM_Disclosure_Data_FY2026_Q4.xlsx", "PERM_Record_Layout_FY2026_Q4.pdf",
+                 "PERM_Appendix_A_FY2026.xlsx", "LCA_Disclosure_Data_FY2026_Q4.xlsx", "~$PERM_x.xlsx"]:
+        (tmp_path / name).write_text("x")
+    assert [p.name for p in find_perm_files(tmp_path)] == ["PERM_Disclosure_Data_FY2026_Q4.xlsx"]
+
+
+def test_perm_old_form_columns():
+    """Old-form PERM files (before June 2023) use different column names."""
+    from pipeline.make_sample import make_perm
+    from pipeline.perm import OLD_TO_NEW, transform_perm
+
+    new = make_perm().astype(str)
+    old = new.rename(columns={v: k for k, v in OLD_TO_NEW.items()})
+    a, b = transform_perm(new), transform_perm(old)
+    assert len(a) == len(b) > 0
+    assert a["employer_key"].tolist() == b["employer_key"].tolist()
+    assert a["wage_annual"].tolist() == b["wage_annual"].tolist()

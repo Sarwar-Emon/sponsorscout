@@ -81,6 +81,7 @@ a:hover { color: var(--ink); }
   background: var(--green-bg); white-space: nowrap;
 }
 .stamp-blue { color: var(--blue); background: var(--blue-bg); }
+.stamp-gold { color: #8a5a00; background: #fdf3d8; }
 .stamp-sm { margin-left: 8px; font-size: 0.65rem; padding: 1px 5px; }
 .stamp-big { font-size: 0.85rem; padding: 5px 10px; transform: rotate(-2deg); }
 

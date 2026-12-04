@@ -93,7 +93,37 @@ def build_tables(rows: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame, pd.Dat
         "median_wage": ys["wage_annual"].median(),
     }).reset_index()
 
+    employers["perm_filings"] = 0
+    employers["perm_last_year"] = pd.NA
     return employers, filings, year_stats
+
+
+def attach_perm(employers: pd.DataFrame, perm: pd.DataFrame) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """Match green card (PERM) rows to H-1B employers.
+
+    Match by tax id (FEIN) first, then by cleaned name. PERM cases from companies
+    that have no H-1B filings in our data are dropped (the app is about H-1B sponsors).
+    Returns (employers with perm columns filled, perm table for the database).
+    """
+    employers = employers.copy()
+    by_key = dict(zip(employers["employer_key"], employers["id"]))
+    # employers is sorted biggest first -> keep the biggest company for each name
+    by_name = dict(zip(employers["name_key"][::-1], employers["id"][::-1]))
+
+    ids = [by_key.get(k) or by_name.get(n) for k, n in zip(perm["employer_key"], perm["name_key"])]
+    perm = perm.assign(employer_id=ids)
+    perm = perm[perm["employer_id"].notna()].copy()
+    perm["employer_id"] = perm["employer_id"].astype(int)
+
+    g = perm.groupby("employer_id")
+    counts, last = g.size(), g["fiscal_year"].max()
+    employers["perm_filings"] = employers["id"].map(counts).fillna(0).astype(int)
+    employers["perm_last_year"] = employers["id"].map(last).astype("Int64")
+
+    table = perm[["employer_id", "case_number", "fiscal_year", "job_title", "soc_code", "soc_title",
+                  "worksite_city", "worksite_state", "wage_annual"]].reset_index(drop=True)
+    table.insert(0, "id", range(1, len(table) + 1))
+    return employers, table
 
 
 def _copy(conn, table: str, df: pd.DataFrame) -> None:
@@ -108,13 +138,18 @@ def _copy(conn, table: str, df: pd.DataFrame) -> None:
                 cp.write(chunk)
 
 
-def write_to_db(db_url: str, employers, filings, year_stats) -> None:
+def write_to_db(db_url: str, employers, filings, year_stats, perm=None) -> None:
     import psycopg
+
+    if "perm_filings" not in employers:          # called without attach_perm
+        employers = employers.assign(perm_filings=0, perm_last_year=pd.NA)
+    tables = [("employers", employers), ("filings", filings), ("employer_year_stats", year_stats)]
+    if perm is not None and len(perm):
+        tables.append(("perm_filings", perm))
 
     with psycopg.connect(db_url) as conn:
         conn.execute((HERE / "schema.sql").read_text())
-        for name, df in (("employers", employers), ("filings", filings),
-                         ("employer_year_stats", year_stats)):
+        for name, df in tables:
             t = time.time()
             _copy(conn, name, df)
             print(f"  {name}: {len(df):,} rows ({time.time() - t:.1f}s)", flush=True)
@@ -139,8 +174,17 @@ def main(argv: list[str] | None = None) -> int:
     employers, filings, year_stats = build_tables(rows)
     print(f"  {len(employers):,} employers "
           f"({int(employers['likely_cap_exempt'].sum()):,} likely cap-exempt)")
+
+    perm_table = None
+    perm_path = args.input.parent / "perm.parquet"
+    if perm_path.exists():
+        perm_rows = pd.read_parquet(perm_path)
+        employers, perm_table = attach_perm(employers, perm_rows)
+        print(f"  green card (PERM): {len(perm_table):,} of {len(perm_rows):,} cases matched to "
+              f"{int((employers['perm_filings'] > 0).sum()):,} H-1B employers")
+
     print("Loading into PostgreSQL...")
-    write_to_db(args.db, employers, filings, year_stats)
+    write_to_db(args.db, employers, filings, year_stats, perm_table)
     print("Done.")
     return 0
 

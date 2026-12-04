@@ -16,6 +16,7 @@ export interface EmployerSummary {
   new_hire_share: number | null;
   median_wage: number | null;
   last_year: number | null;
+  perm_filings: number; // green card (PERM) certifications
 }
 
 export interface EmployerList {
@@ -48,6 +49,13 @@ export interface SalaryRange {
   p75: number | null;
 }
 
+export interface GreenCard {
+  filings: number;
+  median_wage: number | null;
+  years: CountItem[];
+  top_jobs: CountItem[];
+}
+
 export interface EmployerDetail extends EmployerSummary {
   naics_code: string | null;
   total_positions: number;
@@ -57,6 +65,7 @@ export interface EmployerDetail extends EmployerSummary {
   top_jobs: CountItem[];
   top_locations: CountItem[];
   wage_levels: WageLevel[];
+  green_card: GreenCard;
 }
 
 export interface Filing {
@@ -101,6 +110,8 @@ export interface Overview {
   total_employers: number;
   cap_exempt_employers: number;
   median_wage: number | null;
+  green_card_employers: number;
+  green_card_filings: number;
   top_employers: EmployerSummary[];
   top_states: CountItem[];
 }
@@ -163,7 +174,7 @@ export const api = {
   overview: (signal?: AbortSignal) => get<Overview>("/overview", {}, signal),
 
   employers: (
-    p: { q?: string; state?: string; cap_exempt?: boolean; sort?: string; limit?: number; offset?: number },
+    p: { q?: string; state?: string; cap_exempt?: boolean; green_card?: boolean; sort?: string; limit?: number; offset?: number },
     signal?: AbortSignal,
   ) => get<EmployerList>("/employers", p, signal),
 

@@ -10,6 +10,7 @@ export default function EmployerCard({ e }: { e: EmployerSummary }) {
         <h3>{niceName(e.name)}</h3>
         <div className="tags">
           <span className="stamp">Sponsors H-1B</span>
+          {e.perm_filings > 0 && <span className="stamp stamp-gold">Green card too</span>}
           {e.likely_cap_exempt && <span className="stamp stamp-blue">Likely no lottery</span>}
         </div>
       </div>

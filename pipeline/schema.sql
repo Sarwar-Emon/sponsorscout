@@ -3,6 +3,7 @@
 
 CREATE EXTENSION IF NOT EXISTS pg_trgm;   -- fast "fuzzy" name search
 
+DROP TABLE IF EXISTS perm_filings;
 DROP TABLE IF EXISTS employer_year_stats;
 DROP TABLE IF EXISTS filings;
 DROP TABLE IF EXISTS employers;
@@ -22,7 +23,9 @@ CREATE TABLE employers (
     new_employment     INTEGER NOT NULL,       -- brand-new H-1B workers (not renewals)
     first_year         INTEGER,
     last_year          INTEGER,
-    median_wage        NUMERIC
+    median_wage        NUMERIC,
+    perm_filings       INTEGER NOT NULL DEFAULT 0,   -- green card (PERM) certifications
+    perm_last_year     INTEGER
 );
 
 -- One row per certified H-1B filing (LCA)
@@ -54,4 +57,18 @@ CREATE TABLE employer_year_stats (
     new_employment  INTEGER NOT NULL,
     median_wage     NUMERIC,
     PRIMARY KEY (employer_id, fiscal_year)
+);
+
+-- One row per certified green card labor certification (PERM), matched to an employer
+CREATE TABLE perm_filings (
+    id              INTEGER PRIMARY KEY,
+    employer_id     INTEGER NOT NULL REFERENCES employers(id),
+    case_number     TEXT NOT NULL,
+    fiscal_year     INTEGER NOT NULL,
+    job_title       TEXT,
+    soc_code        TEXT,
+    soc_title       TEXT,
+    worksite_city   TEXT,
+    worksite_state  TEXT,
+    wage_annual     NUMERIC
 );

@@ -1,7 +1,7 @@
 // One company's page: does it sponsor, how much, for which jobs, what pay.
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { api } from "../api/client";
+import { api, type EmployerDetail } from "../api/client";
 import { BarList, SalaryBand, WageLevels, YearChart } from "../components/Charts";
 import { Pager } from "../components/Filters";
 import { ErrorBox, Loading } from "../components/Status";
@@ -94,8 +94,48 @@ export default function Company() {
         </div>
       </section>
 
+      <GreenCardPanel e={e} />
+
       <FilingsTable id={e.id} />
     </>
+  );
+}
+
+// Does this company also sponsor green cards (PERM)?
+function GreenCardPanel({ e }: { e: EmployerDetail }) {
+  const gc = e.green_card;
+  return (
+    <section className={`panel gc ${gc.filings ? "gc-yes" : "gc-no"}`}>
+      <div className="gc-head">
+        <div>
+          <h2>Green card sponsorship</h2>
+          {gc.filings > 0 ? (
+            <p>
+              <span className="stamp stamp-gold">✓ Sponsors green cards</span>{" "}
+              <strong>{num(gc.filings)}</strong> certified green card (PERM) labor certifications
+              {gc.median_wage ? <>, median pay {money(gc.median_wage)}</> : null}. A good sign if you want to stay long term.
+            </p>
+          ) : (
+            <p className="muted">
+              No green card (PERM) filings found for this company in our data. It may file under another legal name, or not
+              sponsor green cards — ask the employer.
+            </p>
+          )}
+        </div>
+      </div>
+      {gc.filings > 0 && (
+        <div className="gc-grid">
+          <div>
+            <h3 className="sub">By year</h3>
+            <BarList items={gc.years.map((y) => ({ ...y, label: `FY${y.label}` }))} showPay={false} />
+          </div>
+          <div>
+            <h3 className="sub">Top jobs sponsored for green cards</h3>
+            <BarList items={gc.top_jobs} />
+          </div>
+        </div>
+      )}
+    </section>
   );
 }
 

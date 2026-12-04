@@ -80,10 +80,44 @@ def make(n: int = 400, seed: int = 7) -> pd.DataFrame:
     return pd.DataFrame(rows)
 
 
+PERM_OUT = ROOT / "data" / "sample" / "PERM_Disclosure_Data_SAMPLE.xlsx"
+
+
+def make_perm(n: int = 120, seed: int = 11) -> pd.DataFrame:
+    """Fake green card (PERM) rows. Acme + Bluefin + University sponsor green cards,
+    'Small Startup Co' matches by NAME only, and one company has no H-1B at all."""
+    rnd = random.Random(seed)
+    who = [
+        ("Acme Cloud LLC", "11-1111111", "Seattle", "WA", 40),
+        ("Bluefin Analytics Inc.", "22-2222222", "Austin", "TX", 25),
+        ("The University of Alabama", "33-3333333", "Tuscaloosa", "AL", 10),
+        ("Small Startup Co", "", "Dallas", "TX", 5),
+        ("Green Card Only Corp", "99-9999999", "Miami", "FL", 5),
+    ]
+    names = [w for w in who for _ in range(w[4])]
+    rows = []
+    for i in range(n):
+        name, fein, city, state, _ = rnd.choice(names)
+        title, soc, soc_title, lo, hi = rnd.choice(JOBS)
+        decided = date(2023, 10, 1) + timedelta(days=rnd.randint(0, 3 * 365 - 1))
+        rows.append({
+            "CASE_NUMBER": f"G-100-{i:05d}-SAMPLE",
+            "CASE_STATUS": rnd.choices(["Certified", "Certified-Expired", "Denied", "Withdrawn"], [80, 8, 6, 6])[0],
+            "DECISION_DATE": decided,
+            "EMP_BUSINESS_NAME": name,
+            "EMP_CITY": city, "EMP_STATE": state, "EMP_FEIN": fein, "EMP_NAICS": "541511",
+            "JOB_TITLE": title, "PWD_SOC_CODE": soc, "PWD_SOC_TITLE": soc_title,
+            "JOB_OPP_WAGE_FROM": rnd.randint(lo, hi), "JOB_OPP_WAGE_PER": "Year",
+            "PRIMARY_WORKSITE_CITY": city, "PRIMARY_WORKSITE_STATE": state,
+        })
+    return pd.DataFrame(rows)
+
+
 def main() -> int:
     OUT.parent.mkdir(parents=True, exist_ok=True)
     make().to_excel(OUT, index=False)
-    print(f"Wrote sample file: {OUT}")
+    make_perm().to_excel(PERM_OUT, index=False)
+    print(f"Wrote sample files: {OUT.name}, {PERM_OUT.name}")
     print("Try:  python -m pipeline.ingest --raw data/sample")
     return 0
 

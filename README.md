@@ -19,8 +19,10 @@ can hire **without the H-1B lottery** (universities and research institutes).
 | 2 | API (FastAPI): search companies, company details, role stats | ✅ done |
 | 3 | Frontend (React): search, company page with charts, no-lottery list | ✅ done |
 | 4 | "Is my offer fair?" — salary rank + estimated wage level & lottery entries; yearly trend | ✅ done |
-| 5 | Job feed + resume match | |
-| 6 | Deploy | |
+| 5 | Green card sponsors (PERM data) | ✅ done |
+| 6 | E-Verify check | next |
+| 7 | AI chat ("Ask SponsorScout") | |
+| 8 | Deploy + a Google-friendly page per company | |
 
 ---
 
@@ -32,6 +34,12 @@ H-1B worker. DOL publishes all of them: company, job title, salary, work locatio
 wage level. Page: <https://www.dol.gov/agencies/eta/foreign-labor/performance>
 
 What we keep: only filings that are **H-1B** and **Certified** (or Certified-Withdrawn).
+
+**U.S. Department of Labor — PERM disclosure data (green cards).** *Optional.* Before most
+employment-based green cards, the employer needs a certified PERM labor certification.
+We keep **Certified** and **Certified-Expired** cases and match them to H-1B employers by tax ID
+(FEIN), or by cleaned name if there is no tax ID. Both the new Form 9089 layout (June 2023+) and
+the older layout work.
 
 Things to know (shown in the app too):
 - An LCA is a step *before* the visa. A certified LCA means the company planned to
@@ -78,6 +86,7 @@ sponsorscout/
 | `employers` | company | search, totals, cap-exempt flag |
 | `filings` | certified H-1B filing | job titles, salaries, cities, wage levels |
 | `employer_year_stats` | company × year | the "filings per year" chart |
+| `perm_filings` | certified green card (PERM) case | green card panel on the company page |
 
 **Grouping companies:** the same company appears under many names
 ("GOOGLE LLC", "Google, L.L.C."). We group by the employer's **tax ID (FEIN)** when it is
@@ -117,6 +126,8 @@ python -m pipeline.load
    For older years, use the **Historical / FLC Data Center** links on the same page.
    Start with the last 3 fiscal years (FY2024, FY2025, FY2026).
 3. Move them into `data/raw/`.
+4. *(Optional, for green cards)* On the same page, under **PERM Program**, download the
+   `PERM_Disclosure_Data_*.xlsx` file(s) and put them in `data/raw/` too.
 
 Each file is large (hundreds of MB). That's normal.
 
@@ -162,8 +173,8 @@ Open **http://localhost:8000/docs** — every endpoint can be tried in the brows
 | Endpoint | What it gives you |
 |---|---|
 | `GET /overview` | big numbers for the home page, top 10 sponsors, top states |
-| `GET /employers?q=gogle` | company search — typos OK. Filters: `state=TX`, `cap_exempt=true`, `sort=filings\|new_hires\|wage`, `limit`, `offset` |
-| `GET /employers/{id}` | one company: filings per year, salary range, top jobs, top cities, wage levels I–IV, new-hire share |
+| `GET /employers?q=gogle` | company search — typos OK. Filters: `state=TX`, `cap_exempt=true`, `green_card=true`, `sort=filings\|new_hires\|wage\|green_cards`, `limit`, `offset` |
+| `GET /employers/{id}` | one company: filings per year, salary range, top jobs, top cities, wage levels I–IV, new-hire share, **green card** filings by year & job |
 | `GET /employers/{id}/filings` | the individual filings (filter by `title`, `state`) |
 | `GET /roles?q=data scientist&state=TX` | who sponsors this job, how many, and what they pay |
 | `GET /offer-check?job=Data Scientist&salary=95000&state=TX&city=Austin` | where the salary ranks among similar H-1B offers + **estimated wage level I–IV** and lottery entries (I=1 … IV=4) |

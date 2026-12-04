@@ -35,6 +35,11 @@ export default function About() {
           The prevailing-wage level for the job (I = entry, IV = most senior). Since 2026, the H-1B lottery is weighted:
           higher levels get better odds.
         </dd>
+        <dt>Green card too</dt>
+        <dd>
+          The company also has certified <em>PERM</em> labor certifications — the first step of most employment-based green
+          cards. Comes from the Department of Labor's PERM disclosure data, matched to the company by tax ID or name.
+        </dd>
         <dt>Likely no lottery</dt>
         <dd>
           Our guess that the employer is <em>cap-exempt</em> (a university, an affiliated nonprofit, or a nonprofit research

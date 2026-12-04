@@ -16,6 +16,7 @@ export default function Companies() {
   const q = params.get("q") ?? "";
   const state = params.get("state") ?? "";
   const capExempt = params.get("cap_exempt") === "true";
+  const greenCard = params.get("green_card") === "true";
   const sort = params.get("sort") ?? "";
   const page = Math.max(1, Number(params.get("page") ?? 1));
 
@@ -35,10 +36,10 @@ export default function Companies() {
   const { data, error, loading } = useApi(
     (s) =>
       api.employers(
-        { q, state, cap_exempt: capExempt, sort: sort || undefined, limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE },
+        { q, state, cap_exempt: capExempt, green_card: greenCard, sort: sort || undefined, limit: PAGE_SIZE, offset: (page - 1) * PAGE_SIZE },
         s,
       ),
-    [q, state, capExempt, sort, page],
+    [q, state, capExempt, greenCard, sort, page],
   );
 
   return (
@@ -63,9 +64,11 @@ export default function Companies() {
             <option value="filings">Most filings</option>
             <option value="new_hires">Most new hires</option>
             <option value="wage">Highest median pay</option>
+            <option value="green_cards">Most green cards</option>
           </select>
         </label>
         <Check id="cap" label="Likely no lottery" checked={capExempt} onChange={(v) => update({ cap_exempt: v ? "true" : "" })} />
+        <Check id="gc" label="Also sponsors green cards" checked={greenCard} onChange={(v) => update({ green_card: v ? "true" : "" })} />
         <button className="btn" type="submit">
           Search
         </button>
