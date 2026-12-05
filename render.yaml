@@ -5,7 +5,7 @@ services:
     name: sponsorscout
     runtime: docker
     plan: free
-    region: ohio             # same area as the Neon database (AWS us-east-2, Ohio) = fast
+    region: virginia         # same area as the Neon database (AWS us-east-1)
     healthCheckPath: /api/health
     autoDeploy: true
     envVars:

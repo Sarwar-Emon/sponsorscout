@@ -133,3 +133,50 @@ def test_loader_refuses_bad_db_address():
     assert check_db_url("psql 'postgresql://u:p@host/db'")
     assert check_db_url("postgresql://u:p@ep-x.neon.tech/neondb?sslmode=require") is None
     assert main(["--db", ""]) in (1, 2)          # never touches any database
+
+
+def _counts(url):
+    import psycopg
+    with psycopg.connect(url) as conn:
+        return {t: conn.execute(f"SELECT count(*) FROM {t}").fetchone()[0]
+                for t in ("employers", "filings", "employer_year_stats")}
+
+
+@pytest.mark.skipif("TEST_DATABASE_URL" not in os.environ, reason="needs a TEST database (set TEST_DATABASE_URL)")
+def test_upload_resumes_after_a_stop(clean):
+    """A stopped upload continues with --resume: no missing rows, no duplicates."""
+    import psycopg
+
+    url = os.environ["TEST_DATABASE_URL"]
+    employers, filings, stats = build_tables(clean)
+    write_to_db(url, employers, filings, stats, batch_rows=50)
+    with psycopg.connect(url) as conn:            # pretend the upload stopped half way
+        conn.execute("DELETE FROM filings WHERE id > %s", (len(filings) // 2,))
+        conn.execute("DELETE FROM employer_year_stats WHERE employer_id > 2")
+    write_to_db(url, employers, filings, stats, resume=True, batch_rows=50)
+    assert _counts(url) == {"employers": len(employers), "filings": len(filings),
+                            "employer_year_stats": len(stats)}
+
+
+@pytest.mark.skipif("TEST_DATABASE_URL" not in os.environ, reason="needs a TEST database (set TEST_DATABASE_URL)")
+def test_upload_reconnects_when_connection_drops(clean, monkeypatch, capsys):
+    """If the internet drops in the middle, it reconnects and continues by itself."""
+    import psycopg
+
+    from pipeline import load
+
+    url = os.environ["TEST_DATABASE_URL"]
+    employers, filings, stats = build_tables(clean)
+    real_copy, calls = load._copy, {"n": 0}
+
+    def flaky_copy(conn, table, df):
+        calls["n"] += 1
+        if table == "filings" and calls["n"] == 4:        # drop once, in the middle of filings
+            raise psycopg.OperationalError("connection socket closed")
+        real_copy(conn, table, df)
+
+    monkeypatch.setattr(load, "_copy", flaky_copy)
+    monkeypatch.setattr(load.time, "sleep", lambda s: None)
+    write_to_db(url, employers, filings, stats, batch_rows=50)
+    assert "Reconnecting" in capsys.readouterr().out
+    assert _counts(url)["filings"] == len(filings)

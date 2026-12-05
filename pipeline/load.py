@@ -138,7 +138,47 @@ def _copy(conn, table: str, df: pd.DataFrame) -> None:
                 cp.write(chunk)
 
 
-def write_to_db(db_url: str, employers, filings, year_stats, perm=None) -> None:
+# Keep the connection alive on long uploads (home internet / cloud databases drop idle sockets).
+KEEPALIVE = dict(keepalives=1, keepalives_idle=30, keepalives_interval=10, keepalives_count=5,
+                 connect_timeout=20)
+BATCH_ROWS = 50_000     # rows per saved piece; a dropped connection loses at most one piece
+RETRIES = 8
+
+
+def _rows_already_loaded(conn, table: str) -> int:
+    """How far this table got. Tables with an `id` column load in id order, so max(id) tells us."""
+    if table == "employer_year_stats":
+        return conn.execute("SELECT count(*) FROM employer_year_stats").fetchone()[0]
+    return conn.execute(f"SELECT coalesce(max(id), 0) FROM {table}").fetchone()[0]
+
+
+def _load_table(conn, name: str, df: pd.DataFrame, batch_rows: int) -> None:
+    """Upload one table in committed pieces, skipping what is already there (resume)."""
+    done = _rows_already_loaded(conn, name)
+    if "id" in df.columns:
+        todo = df[df["id"] > done]
+    elif done == len(df):
+        todo = df.iloc[0:0]
+    else:                                    # small table without id: just reload it
+        conn.execute(f"TRUNCATE {name}")
+        conn.commit()
+        todo = df
+    total, sent = len(df), len(df) - len(todo)
+    for start in range(0, len(todo), batch_rows):
+        piece = todo.iloc[start:start + batch_rows]
+        _copy(conn, name, piece)
+        conn.commit()                        # this piece is safe now
+        sent += len(piece)
+        if total > batch_rows:
+            print(f"    {name}: {sent:,} / {total:,}", flush=True)
+
+
+def write_to_db(db_url: str, employers, filings, year_stats, perm=None, *,
+                resume: bool = False, batch_rows: int = BATCH_ROWS) -> None:
+    """Load all tables. Saves in pieces; if the connection drops it reconnects and continues.
+
+    resume=True keeps what an earlier (stopped) run already uploaded.
+    """
     import psycopg
 
     if "perm_filings" not in employers:          # called without attach_perm
@@ -147,16 +187,42 @@ def write_to_db(db_url: str, employers, filings, year_stats, perm=None) -> None:
     if perm is not None and len(perm):
         tables.append(("perm_filings", perm))
 
-    with psycopg.connect(db_url) as conn:
-        conn.execute((HERE / "schema.sql").read_text())
-        for name, df in tables:
-            t = time.time()
-            _copy(conn, name, df)
-            print(f"  {name}: {len(df):,} rows ({time.time() - t:.1f}s)", flush=True)
-        conn.commit()
-        print("  building search indexes...", flush=True)
-        conn.autocommit = True
-        conn.execute((HERE / "indexes.sql").read_text())
+    def connect():
+        return psycopg.connect(db_url, **KEEPALIVE)
+
+    if not resume:
+        with connect() as conn:
+            conn.execute((HERE / "schema.sql").read_text())
+            conn.commit()
+
+    for name, df in tables:
+        t = time.time()
+        for attempt in range(1, RETRIES + 1):
+            try:
+                with connect() as conn:
+                    _load_table(conn, name, df, batch_rows)
+                break
+            except psycopg.OperationalError as e:
+                if attempt == RETRIES:
+                    raise
+                wait = min(5 * attempt, 30)
+                print(f"    connection lost ({str(e).splitlines()[0][:80]}). "
+                      f"Reconnecting in {wait}s and continuing... (try {attempt + 1}/{RETRIES})", flush=True)
+                time.sleep(wait)
+        print(f"  {name}: {len(df):,} rows ({time.time() - t:.1f}s)", flush=True)
+
+    print("  building search indexes...", flush=True)
+    for attempt in range(1, RETRIES + 1):
+        try:
+            with connect() as conn:
+                conn.autocommit = True
+                conn.execute((HERE / "indexes.sql").read_text())   # IF NOT EXISTS -> safe to repeat
+            break
+        except psycopg.OperationalError:
+            if attempt == RETRIES:
+                raise
+            print("    connection lost while building indexes. Retrying...", flush=True)
+            time.sleep(min(5 * attempt, 30))
 
 
 def check_db_url(url: str) -> str | None:
@@ -175,6 +241,8 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Load clean H-1B data into PostgreSQL")
     ap.add_argument("--input", type=Path, default=PROCESSED / "lca.parquet")
     ap.add_argument("--db", default=os.environ.get("DATABASE_URL", DEFAULT_DB))
+    ap.add_argument("--resume", action="store_true",
+                    help="continue an upload that stopped (keeps the rows already uploaded)")
     args = ap.parse_args(argv)
 
     if not args.input.exists():
@@ -201,7 +269,9 @@ def main(argv: list[str] | None = None) -> int:
               f"{int((employers['perm_filings'] > 0).sum()):,} H-1B employers")
 
     print("Loading into PostgreSQL...")
-    write_to_db(args.db, employers, filings, year_stats, perm_table)
+    if args.resume:
+        print("Resuming: rows that are already uploaded are skipped.")
+    write_to_db(args.db, employers, filings, year_stats, perm_table, resume=args.resume)
     print("Done.")
     return 0
 

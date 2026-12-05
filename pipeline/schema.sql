@@ -1,5 +1,7 @@
 -- SponsorScout database tables (PostgreSQL)
 -- The loader drops and rebuilds these every time (full refresh).
+-- No FOREIGN KEY checks: the loader builds consistent ids itself, and per-row checks
+-- make uploads to a small cloud database (Neon free) much slower.
 
 CREATE EXTENSION IF NOT EXISTS pg_trgm;   -- fast "fuzzy" name search
 
@@ -31,7 +33,7 @@ CREATE TABLE employers (
 -- One row per certified H-1B filing (LCA)
 CREATE TABLE filings (
     id                      INTEGER PRIMARY KEY,
-    employer_id             INTEGER NOT NULL REFERENCES employers(id),
+    employer_id             INTEGER NOT NULL,  -- employers.id
     case_number             TEXT NOT NULL,
     fiscal_year             INTEGER NOT NULL,
     job_title               TEXT,
@@ -50,7 +52,7 @@ CREATE TABLE filings (
 
 -- Pre-computed numbers for the company page chart (fast to read)
 CREATE TABLE employer_year_stats (
-    employer_id     INTEGER NOT NULL REFERENCES employers(id),
+    employer_id     INTEGER NOT NULL,  -- employers.id
     fiscal_year     INTEGER NOT NULL,
     filings         INTEGER NOT NULL,
     positions       INTEGER NOT NULL,
@@ -62,7 +64,7 @@ CREATE TABLE employer_year_stats (
 -- One row per certified green card labor certification (PERM), matched to an employer
 CREATE TABLE perm_filings (
     id              INTEGER PRIMARY KEY,
-    employer_id     INTEGER NOT NULL REFERENCES employers(id),
+    employer_id     INTEGER NOT NULL,  -- employers.id
     case_number     TEXT NOT NULL,
     fiscal_year     INTEGER NOT NULL,
     job_title       TEXT,
