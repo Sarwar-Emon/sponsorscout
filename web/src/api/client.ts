@@ -3,6 +3,13 @@
 
 export const API_URL: string = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
 
+/** Full address for an API path. Works for "http://localhost:8000" (local) and "/api" (live site).
+ *  Note: new URL("/x", ".../api") would DROP "/api", so we join the strings ourselves. */
+export function apiUrl(path: string): URL {
+  const base = new URL(API_URL, window.location.origin).href.replace(/\/+$/, "");
+  return new URL(base + (path.startsWith("/") ? path : `/${path}`));
+}
+
 // ---------- shapes of the data the API sends back ----------
 
 export interface EmployerSummary {
@@ -164,7 +171,7 @@ export class ApiError extends Error {
 }
 
 async function get<T>(path: string, params: Params = {}, signal?: AbortSignal): Promise<T> {
-  const url = new URL(path, API_URL);
+  const url = apiUrl(path);
   for (const [k, v] of Object.entries(params)) {
     if (v !== undefined && v !== null && v !== "" && v !== false) url.searchParams.set(k, String(v));
   }
@@ -185,7 +192,7 @@ async function get<T>(path: string, params: Params = {}, signal?: AbortSignal): 
 async function post<T>(path: string, body: unknown): Promise<T> {
   let res: Response;
   try {
-    res = await fetch(new URL(path, API_URL), {
+    res = await fetch(apiUrl(path), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(body),
