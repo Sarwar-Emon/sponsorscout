@@ -124,3 +124,12 @@ def test_perm_old_form_columns():
     assert len(a) == len(b) > 0
     assert a["employer_key"].tolist() == b["employer_key"].tolist()
     assert a["wage_annual"].tolist() == b["wage_annual"].tolist()
+
+
+def test_loader_refuses_bad_db_address():
+    from pipeline.load import check_db_url, main
+    assert check_db_url("") and check_db_url("   ")
+    assert check_db_url("PASTE-YOUR-NEON-CONNECTION-STRING-HERE")
+    assert check_db_url("psql 'postgresql://u:p@host/db'")
+    assert check_db_url("postgresql://u:p@ep-x.neon.tech/neondb?sslmode=require") is None
+    assert main(["--db", ""]) in (1, 2)          # never touches any database

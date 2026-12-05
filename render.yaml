@@ -1,0 +1,27 @@
+# Render Blueprint: creates the SponsorScout web service (free plan).
+# The database lives on Neon (free, never expires). Paste its address as DATABASE_URL.
+services:
+  - type: web
+    name: sponsorscout
+    runtime: docker
+    plan: free
+    region: ohio             # same area as the Neon database (AWS us-east-2, Ohio) = fast
+    healthCheckPath: /api/health
+    autoDeploy: true
+    envVars:
+      - key: DATABASE_URL        # from Neon: postgresql://...neon.tech/neondb?sslmode=require
+        sync: false
+      - key: GEMINI_API_KEY      # your Gemini key (for Ask AI)
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash-lite
+      - key: GEMINI_FAST_MODEL
+        value: gemini-3.5-flash-lite
+      - key: GEMINI_BACKUP_MODEL
+        value: gemini-2.5-flash
+      - key: DB_POOL_MIN         # 0 = let Neon sleep when nobody is using the site
+        value: "0"
+      - key: DB_POOL_MAX
+        value: "5"
+      - key: DB_MAX_IDLE
+        value: "120"

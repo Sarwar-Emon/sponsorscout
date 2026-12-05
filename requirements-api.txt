@@ -1,0 +1,8 @@
+# Only what the live website needs (no pandas / Excel tools: the data is already in the database)
+fastapi>=0.115
+uvicorn[standard]>=0.30
+psycopg[binary]>=3.1
+psycopg_pool>=3.2
+python-dotenv>=1.0
+sqlglot>=25
+google-genai>=1.0

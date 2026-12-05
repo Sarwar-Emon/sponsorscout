@@ -159,6 +159,18 @@ def write_to_db(db_url: str, employers, filings, year_stats, perm=None) -> None:
         conn.execute((HERE / "indexes.sql").read_text())
 
 
+def check_db_url(url: str) -> str | None:
+    """Refuse empty or example database addresses (the loader REPLACES all tables)."""
+    url = (url or "").strip()
+    if not url:
+        return "the database address is empty. Paste the real one (it starts with postgresql://)."
+    if not url.startswith(("postgresql://", "postgres://")):
+        return "the database address must start with postgresql://  (copy it again from Neon)."
+    if "PASTE" in url.upper():
+        return "that is the example text, not your real database address."
+    return None
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Load clean H-1B data into PostgreSQL")
     ap.add_argument("--input", type=Path, default=PROCESSED / "lca.parquet")
@@ -168,6 +180,11 @@ def main(argv: list[str] | None = None) -> int:
     if not args.input.exists():
         print(f"{args.input} not found. Run  python -m pipeline.ingest  first.")
         return 1
+
+    problem = check_db_url(args.db)
+    if problem:
+        print(f"Stopped: {problem}")
+        return 2
 
     rows = pd.read_parquet(args.input)
     print(f"Building tables from {len(rows):,} filings...")

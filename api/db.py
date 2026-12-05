@@ -22,9 +22,15 @@ _pool: ConnectionPool | None = None
 def pool() -> ConnectionPool:
     global _pool
     if _pool is None:
+        # On a free cloud database (Neon) that sleeps when idle, use DB_POOL_MIN=0 so we don't
+        # keep it awake, and check each connection before use (it may have been closed while asleep).
         _pool = ConnectionPool(
             os.environ.get("DATABASE_URL", DEFAULT_DB),
-            min_size=1, max_size=10, open=True,
+            min_size=int(os.environ.get("DB_POOL_MIN", "1")),
+            max_size=int(os.environ.get("DB_POOL_MAX", "10")),
+            max_idle=float(os.environ.get("DB_MAX_IDLE", "600")),
+            check=ConnectionPool.check_connection,
+            open=True,
             kwargs={"row_factory": dict_row, "autocommit": True},
         )
     return _pool
