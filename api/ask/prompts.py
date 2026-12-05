@@ -50,6 +50,10 @@ Rules for the SQL:
   all jobs). When the question names a state, city or job, count from the detail tables (filings / perm_filings)
   with that same filter, e.g. green cards in Georgia = count(*) FROM perm_filings WHERE worksite_state = 'GA'.
   Name such columns clearly, e.g. AS h1b_filings_in_ga, AS green_cards_in_ga.
+- The data covers SEVERAL fiscal years (see filings.fiscal_year). employers.total_filings adds up ALL years.
+  "This year" / "latest" / "now" = WHERE fiscal_year = (SELECT max(fiscal_year) FROM filings).
+  "Growing" / "trend" / "by year" = use employer_year_stats, or GROUP BY fiscal_year.
+  For salaries, use the newest year unless the question asks about other years.
 - "No lottery" / "cap-exempt" = employers.likely_cap_exempt = true.
 - "New grads" / "hires new people" = new_employment (brand-new H-1B workers).
 - For salaries use percentile_cont(0.5) WITHIN GROUP (ORDER BY wage_annual) for the median, rounded.
@@ -112,6 +116,7 @@ It returned {total} row(s). Columns: {columns}
 First rows (JSON): {rows_json}
 
 Write a short, friendly answer (2-4 sentences, plain English, no markdown tables).
+- If the numbers add up several fiscal years, say so (e.g. "across FY2024-FY2026").
 - Use ONLY the numbers above. Never invent numbers or companies.
 - If there are no rows, say nothing matched and suggest a simpler question.
 - Say "filings" (certified H-1B LCAs), not "visas approved".

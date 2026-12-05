@@ -139,6 +139,7 @@ class OfferCheck(BaseModel):
     soc_code: str | None = None
     soc_title: str | None = None
     scope: str | None = None          # "Austin, TX" / "Texas" / "United States"
+    fiscal_year: int | None = None    # newest year, the only one used for the comparison
     filings: int = 0
     percentile: float | None = None   # 0..1 share of similar offers BELOW this salary
     salary_range: SalaryRange | None = None

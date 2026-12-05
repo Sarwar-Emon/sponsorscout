@@ -201,3 +201,10 @@ def test_green_card_filter_and_sort(client):
     assert counts == sorted(counts, reverse=True)
     o = client.get("/overview").json()
     assert o["green_card_employers"] == 4 and o["green_card_filings"] > 0
+
+
+def test_offer_check_uses_newest_year_only(client):
+    # sample data spans several fiscal years; wages rise each year, so only the newest counts
+    d = client.get("/offer-check", params={"job": "software", "salary": 100000}).json()
+    newest = client.get("/overview").json()["fiscal_years"][-1]
+    assert d["fiscal_year"] == newest

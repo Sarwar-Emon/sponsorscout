@@ -94,7 +94,7 @@ function Result({ d }: { d: OfferCheck }) {
     <div className="offer-result">
       <section className="panel offer-main">
         <p className="kicker">
-          {d.soc_title} · {d.scope} · based on {num(d.filings)} H-1B filings
+          {d.soc_title} · {d.scope} · based on {num(d.filings)} H-1B filings{d.fiscal_year ? ` from FY${d.fiscal_year}` : ""}
         </p>
         <div className="offer-verdict">
           <span className={`verdict-chip v-${verdict.tone}`}>{verdict.text}</span>

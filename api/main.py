@@ -325,7 +325,12 @@ def offer_check(
     if not soc:
         return out
 
-    # 2) pick the most local area that has enough data
+    # 2) use only the NEWEST fiscal year: salaries and prevailing wages go up every year,
+    #    so mixing in older years would make the level thresholds too low.
+    fy = db.one_row("SELECT max(fiscal_year) AS fy FROM filings WHERE soc_code = %(soc)s",
+                    {"soc": soc["soc_code"]})["fy"]
+
+    # 3) pick the most local area that has enough data
     scopes = []
     if st and city_clean:
         scopes.append(("worksite_state = %(st)s AND worksite_city = %(city)s", f"{city_clean}, {st}"))
@@ -333,7 +338,8 @@ def offer_check(
         scopes.append(("worksite_state = %(st)s", _STATE_NAMES.get(st, st)))
     scopes.append(("TRUE", "United States"))
 
-    params = {"soc": soc["soc_code"], "st": st, "city": city_clean, "salary": salary}
+    scopes = [(f"fiscal_year = %(fy)s AND {w}", lab) for w, lab in scopes]
+    params = {"soc": soc["soc_code"], "st": st, "city": city_clean, "salary": salary, "fy": fy}
     where, label = scopes[-1]
     for w, lab in scopes:
         n = db.one_row(f"SELECT count(*) AS n FROM filings WHERE soc_code = %(soc)s AND {w}", params)["n"]
@@ -341,7 +347,7 @@ def offer_check(
             where, label = w, lab
             break
 
-    # 3) where does this salary sit among similar offers?
+    # 4) where does this salary sit among similar offers?
     stats = db.one_row(f"""
         SELECT count(*) AS n,
                avg((wage_annual < %(salary)s)::int)::float AS pct,
@@ -351,7 +357,7 @@ def offer_check(
         FROM filings WHERE soc_code = %(soc)s AND {where} AND wage_annual IS NOT NULL
     """, params)
 
-    # 4) estimated wage needed for each level = median prevailing wage at that level
+    # 5) estimated wage needed for each level = median prevailing wage at that level
     rows = db.all_rows(f"""
         SELECT wage_level AS level, count(*) AS n,
                percentile_cont(0.5) WITHIN GROUP (ORDER BY prevailing_wage_annual)::float AS wage
@@ -383,13 +389,13 @@ def offer_check(
         SELECT e.id, e.display_name AS name, count(*) AS filings,
                percentile_cont(0.5) WITHIN GROUP (ORDER BY f.wage_annual)::float AS median_wage
         FROM filings f JOIN employers e ON e.id = f.employer_id
-        WHERE f.soc_code = %(soc)s AND {where.replace("worksite_", "f.worksite_")}
+        WHERE f.soc_code = %(soc)s AND {where.replace("worksite_", "f.worksite_").replace("fiscal_year", "f.fiscal_year")}
         GROUP BY e.id ORDER BY filings DESC LIMIT 8
     """, params)
 
     return {
         **out, "found": True,
-        "soc_code": soc["soc_code"], "soc_title": soc["soc_title"], "scope": label,
+        "soc_code": soc["soc_code"], "soc_title": soc["soc_title"], "scope": label, "fiscal_year": fy,
         "filings": stats["n"], "percentile": stats["pct"],
         "salary_range": {k: stats[k] for k in ("p25", "median", "p75")},
         "levels": levels, "estimated_level": est, "entries": entries,
