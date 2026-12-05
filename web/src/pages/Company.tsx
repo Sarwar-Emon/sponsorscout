@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router-dom";
 import { api, type EmployerDetail } from "../api/client";
+import ApplyLinks from "../components/ApplyLinks";
 import { BarList, SalaryBand, WageLevels, YearChart } from "../components/Charts";
 import { Pager } from "../components/Filters";
 import { ErrorBox, Loading } from "../components/Status";
@@ -69,6 +70,8 @@ export default function Company() {
 
       {signal && <div className={`note note-${signal.tone}`}>{signal.text}</div>}
       <Trend years={e.years} />
+
+      <ApplyLinks company={e.name} jobs={e.top_jobs} places={e.top_locations} />
 
       <section className="co-grid">
         <div className="panel">

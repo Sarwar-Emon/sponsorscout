@@ -6,6 +6,10 @@
 
 .offer-result { display: grid; gap: 18px; }
 .offer-main .kicker { color: var(--muted); font-weight: 500; }
+.scope-note {
+  margin: 4px 0 14px; padding: 8px 12px; border-radius: 8px;
+  background: #eef4ff; color: #2b4a7a; font-size: 0.92rem;
+}
 
 .offer-verdict { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 16px; margin: 6px 0 22px; }
 .offer-verdict p { margin: 0; font-size: clamp(1.05rem, 2.2vw, 1.3rem); }

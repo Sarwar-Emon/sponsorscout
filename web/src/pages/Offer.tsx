@@ -96,6 +96,12 @@ function Result({ d }: { d: OfferCheck }) {
         <p className="kicker">
           {d.soc_title} · {d.scope} · based on {num(d.filings)} H-1B filings{d.fiscal_year ? ` from FY${d.fiscal_year}` : ""}
         </p>
+        {d.asked_scope && d.asked_scope !== d.scope && (
+          <p className="scope-note">
+            ℹ️ Not enough filings in <strong>{d.asked_scope}</strong> for a fair comparison, so we compared with all of{" "}
+            <strong>{d.scope}</strong>.
+          </p>
+        )}
         <div className="offer-verdict">
           <span className={`verdict-chip v-${verdict.tone}`}>{verdict.text}</span>
           <p>

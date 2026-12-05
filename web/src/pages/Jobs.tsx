@@ -6,7 +6,9 @@ import { SalaryBand } from "../components/Charts";
 import { Check, StateSelect } from "../components/Filters";
 import { Empty, ErrorBox, Loading } from "../components/Status";
 import { money, niceName, num, stateName } from "../lib/format";
+import { jobLinks } from "../lib/jobLinks";
 import { useApi } from "../lib/useApi";
+import "../styles/apply.css";
 
 const EXAMPLES = ["Software Engineer", "Data Scientist", "Data Analyst", "Machine Learning", "Business Analyst", "Postdoctoral"];
 
@@ -101,6 +103,7 @@ export default function Jobs() {
                     <th className="r">Filings</th>
                     <th className="r">New hires</th>
                     <th className="r">Median pay</th>
+                    <th>Open jobs</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -115,6 +118,16 @@ export default function Jobs() {
                       <td className="r">{num(e.filings)}</td>
                       <td className="r">{num(e.new_employment)}</td>
                       <td className="r">{money(e.median_wage)}</td>
+                      <td>
+                        <a
+                          className="mini-link"
+                          href={jobLinks(e.name, q, state ? stateName(state) : "")[0].url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                        >
+                          LinkedIn ↗
+                        </a>
+                      </td>
                     </tr>
                   ))}
                 </tbody>

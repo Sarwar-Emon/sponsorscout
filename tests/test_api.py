@@ -165,6 +165,7 @@ def test_offer_check_local_scope(client):
     # unknown city falls back gracefully
     d2 = client.get("/offer-check", params={"job": "software engineer", "salary": 120000, "state": "TX", "city": "Nowhere"}).json()
     assert d2["found"] and d2["scope"] != "Nowhere, TX"
+    assert d2["asked_scope"] == "Nowhere, TX"          # so the page can explain the switch
 
 
 def test_offer_check_unknown_job(client):

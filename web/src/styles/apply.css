@@ -1,0 +1,36 @@
+/* "Find open jobs" box on company pages + small links on the Jobs page */
+
+.apply {
+  border: 1px solid #cfe0ff;
+  background: linear-gradient(180deg, #f5f9ff 0%, #ffffff 100%);
+}
+.apply-head h2 { margin-bottom: 4px; }
+
+.apply-chips { display: flex; flex-wrap: wrap; gap: 8px; margin: 14px 0 6px; }
+.chip {
+  border: 1px solid #cfe0ff; background: #fff; color: #2b4a7a;
+  padding: 5px 12px; border-radius: 999px; font: inherit; font-size: 0.9rem;
+  cursor: pointer; text-transform: capitalize;
+}
+.chip:hover { border-color: #7aa7f0; }
+.chip-on { background: #2f6fe4; border-color: #2f6fe4; color: #fff; }
+
+.apply-form { display: flex; flex-wrap: wrap; gap: 12px; margin: 12px 0; align-items: flex-end; }
+.apply-form select { min-width: 200px; }
+
+.apply-links { display: flex; flex-wrap: wrap; gap: 10px; }
+.apply-btn {
+  display: inline-block; padding: 9px 16px; border-radius: 8px;
+  font-weight: 600; text-decoration: none; color: #fff; background: #2f6fe4;
+  transition: transform 0.1s ease, opacity 0.1s ease;
+}
+.apply-btn:hover { opacity: 0.92; transform: translateY(-1px); text-decoration: none; }
+.apply-linkedin { background: #0a66c2; }
+.apply-indeed { background: #2557a7; }
+.apply-google { background: #fff; color: #1f2937; border: 1px solid #d5dbe5; }
+.apply-careers { background: #fff; color: #1f2937; border: 1px solid #d5dbe5; }
+
+.apply-tip { margin: 14px 0 0; }
+
+/* Jobs page: small "LinkedIn ↗" link in each row */
+.mini-link { font-size: 0.85rem; white-space: nowrap; }

@@ -130,6 +130,7 @@ export interface OfferCheck {
   soc_code: string | null;
   soc_title: string | null;
   scope: string | null;
+  asked_scope: string | null;
   fiscal_year: number | null;
   filings: number;
   percentile: number | null;

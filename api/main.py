@@ -340,6 +340,7 @@ def offer_check(
 
     scopes = [(f"fiscal_year = %(fy)s AND {w}", lab) for w, lab in scopes]
     params = {"soc": soc["soc_code"], "st": st, "city": city_clean, "salary": salary, "fy": fy}
+    asked_for = scopes[0][1]                 # the place the student typed, e.g. "Troy, AL"
     where, label = scopes[-1]
     for w, lab in scopes:
         n = db.one_row(f"SELECT count(*) AS n FROM filings WHERE soc_code = %(soc)s AND {w}", params)["n"]
@@ -395,7 +396,7 @@ def offer_check(
 
     return {
         **out, "found": True,
-        "soc_code": soc["soc_code"], "soc_title": soc["soc_title"], "scope": label, "fiscal_year": fy,
+        "soc_code": soc["soc_code"], "soc_title": soc["soc_title"], "scope": label, "asked_scope": asked_for, "fiscal_year": fy,
         "filings": stats["n"], "percentile": stats["pct"],
         "salary_range": {k: stats[k] for k in ("p25", "median", "p75")},
         "levels": levels, "estimated_level": est, "entries": entries,
